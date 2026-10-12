@@ -10,7 +10,7 @@
         </TableRow>
     </TableHeader>
     <TableBody>
-        @foreach (var location in AoList)
+        @foreach (var location in AoList.Where(ao => !ao.IsQSourceOnly))
         {
             <TableRow>
                 <TableRowCell>
