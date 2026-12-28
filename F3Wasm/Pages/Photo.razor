@@ -1,0 +1,427 @@
+@page "/photo/{region}"
+@using F3Core
+@using F3Core.Regions
+@using F3Wasm.Components
+@using F3Wasm.Data
+@using F3Wasm.Helpers
+@inject HttpClient Http
+@inject FacesClient Faces
+@inject IJSRuntime JS
+
+<PageTitle>F3 @Region.ToUpper() Photo attendance</PageTitle>
+
+<div class="photo-page">
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="photo-note bad" role="alert">@error</div>
+}
+
+@switch (step)
+{
+    case Step.Loading:
+        if (error == "")
+        {
+            <div class="photo-note" role="status">Loading…</div>
+        }
+        break;
+
+    case Step.Passcode:
+        <header><span class="eyebrow">Photo attendance</span><h1>Enter the passcode</h1><p>Ask whoever runs the data for your region. This phone will remember it.</p></header>
+        <form class="photo-card" @onsubmit="SubmitPasscodeAsync">
+            <label class="photo-field"><span>Region passcode</span><input class="form-control" type="password" autocomplete="current-password" @bind="passcode" @bind:event="oninput" /></label>
+            <button type="submit" class="photo-btn primary" disabled="@(busy || string.IsNullOrWhiteSpace(passcode))">Continue</button>
+        </form>
+        break;
+
+    case Step.Start:
+        <header><span class="eyebrow">Photo attendance</span><h1>Post a workout</h1><p>Add the group photo and we will fill in who was there.</p></header>
+        <section class="photo-card">
+            <div class="photo-step"><b>1</b><div><h2>Workout details</h2><p>Choose the date and AO.</p></div></div>
+            <label class="photo-field"><span>Workout date</span><input class="form-control" type="date" @bind:get="(DateTime?)date" @bind:set="ChangeDate" /></label>
+            <div class="photo-pair">
+                @foreach (var item in aos.Where(x => x.DayOfWeek == date.DayOfWeek))
+                {
+                    <button type="button" class="photo-ao @(ao == item.Name ? "on" : "")" aria-pressed="@(ao == item.Name ? "true" : "false")" @onclick="() => PickAo(item)"><strong>@item.Name</strong><small>@item.City</small></button>
+                }
+                <button type="button" class="photo-ao @(ao == Index.AoOtherValue ? "on" : "")" aria-pressed="@(ao == Index.AoOtherValue ? "true" : "false")" @onclick="() => ao = Index.AoOtherValue"><strong>Other</strong><small>Enter details</small></button>
+            </div>
+            @if (ao == Index.AoOtherValue)
+            {
+                <label class="photo-field"><span>Location name</span><input class="form-control" placeholder="Full Moon Ruck, etc." @bind="otherAo" @bind:event="oninput" /></label>
+            }
+            @if (regionInfo!.HasQSourcePosts)
+            {
+                <label class="photo-check"><input type="checkbox" @bind="isQSource" /> Record this as a Q Source post</label>
+            }
+        </section>
+        <section class="photo-card">
+            <div class="photo-step"><b>2</b><div><h2>Group photo</h2><p>Use the plain photo, before any text goes on it.</p></div></div>
+            @if (busy)
+            {
+                <div class="photo-note" role="status">Finding faces…</div>
+            }
+            else if (AoName == "")
+            {
+                <div class="photo-note">Pick the AO first.</div>
+            }
+            else
+            {
+                <label class="photo-btn primary">Take photo<input @ref="camera" type="file" accept="image/*" capture="environment" @onchange="() => ReadPhotoAsync(camera)" /></label>
+                <label class="photo-btn">Choose from library<input @ref="library" type="file" accept="image/*" @onchange="() => ReadPhotoAsync(library)" /></label>
+            }
+            <p class="photo-hint">Best results: everyone facing the camera, headlamps off, nobody hidden in the back row.</p>
+        </section>
+        <a class="photo-link" href="/upload/@Region">No photo? Enter names instead</a>
+        break;
+
+    case Step.Names:
+        <header>
+            <span class="eyebrow">@AoName, @date.ToString("MMM d")</span>
+            <h1>@(Unsettled == 0 ? "Who was there" : Unsettled == 1 ? "1 face needs a name" : $"{Unsettled} faces need a name")</h1>
+            <p>@(faces.Count == 0 ? "We found no faces in this photo. Try a brighter one, or add the names below." : $"We found {faces.Count} faces and recognized {faces.Count(f => f.Name != null)} of them.")</p>
+        </header>
+        @* Locked while posting, so the sheet, the saved faces and the names list always agree. *@
+        <fieldset disabled="@busy">
+        <div class="photo-frame">
+            <img src="@photoUrl" alt="Your group photo" />
+            @foreach (var face in faces)
+            {
+                <button type="button" class="photo-box @(face.Settled ? "ok" : "ask")" style="@BoxStyle(face)" aria-label="@(face.Pax?.Name ?? (face.NotPax ? "Not a PAX" : "Unnamed face"))" @onclick="() => ShowFaceAsync(face)"></button>
+            }
+        </div>
+        @foreach (var face in faces.Where(f => !f.Settled || (f == editing && f.NotPax)))
+        {
+            <section class="photo-card ask" id="@FaceId(face)" @key="face">
+                <div class="photo-who">
+                    <img src="data:image/jpeg;base64,@face.Crop" alt="" />
+                    <div>
+                        <h2>@(face.Guesses.Count > 0 ? "Is this one of these?" : "Who is this?")</h2>
+                        <p>@(face.NotPax ? "He is not on the list right now." : face.Guesses.Count > 0 ? "It looks close, but we are not sure." : "No match. He may be new, a 2.0, or opted out.")</p>
+                    </div>
+                </div>
+                <PaxPicker Roster="roster" Guesses="@face.Guesses" NamingRegions="namingRegions" OnPicked="p => NameFace(face, p)" OnNotPax="() => MarkNotPax(face)" />
+            </section>
+        }
+        <section class="photo-card">
+            <div class="photo-count"><h2>The list</h2><span>@Everyone.Count PAX</span></div>
+            <p class="photo-hint">Tap Q for whoever led. Wrong name? Tap it to fix it.</p>
+            @foreach (var pax in Everyone)
+            {
+                var face = faces.FirstOrDefault(f => f.Pax == pax);
+                <div class="photo-row" @key="pax">
+                    @if (face != null)
+                    {
+                        <button type="button" class="photo-chip" id="@FaceId(face)" aria-expanded="@(editing == face ? "true" : "false")" @onclick="() => Edit(editing == face ? null : face)"><img src="data:image/jpeg;base64,@face.Crop" alt="" /><span>@pax.Name@Badge(pax)</span></button>
+                    }
+                    else
+                    {
+                        <div class="photo-chip"><i aria-hidden="true">@pax.Name[..1]</i><span>@pax.Name@Badge(pax)</span></div>
+                    }
+                    @if (regionInfo!.HasExtraActivity)
+                    {
+                        <label class="photo-check"><input type="checkbox" @bind="pax.ExtraActivity" /> Pre</label>
+                    }
+                    <button type="button" class="photo-q @(pax.IsQ ? "on" : "")" aria-pressed="@(pax.IsQ ? "true" : "false")" aria-label="@pax.Name had the Q" @onclick="() => ToggleQ(pax)">Q</button>
+                    <button type="button" class="photo-x" aria-label="Remove @pax.Name" @onclick="() => Remove(pax)">×</button>
+                </div>
+                @if (face != null && face == editing)
+                {
+                    <div class="photo-fix">
+                        <PaxPicker Roster="roster" Guesses="@face.Guesses.Where(g => g != pax.Name).ToList()" NamingRegions="namingRegions" OnPicked="p => NameFace(face, p)" />
+                        <button type="button" class="photo-link" @onclick="() => Edit(null)">Keep @pax.Name</button>
+                    </div>
+                }
+            }
+            @if (addingExtra)
+            {
+                <div class="photo-fix">
+                    <PaxPicker Roster="roster" NamingRegions="namingRegions" OnPicked="AddExtra" />
+                    <button type="button" class="photo-link" @onclick="CancelExtra">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" class="photo-link" @onclick="() => addingExtra = true">Add someone we missed</button>
+            }
+        </section>
+        <button type="button" class="photo-btn primary" disabled="@(Unsettled > 0)" @onclick="PostAsync">@(busy ? "Posting…" : Unsettled > 0 ? $"{Unsettled} left to name" : "Post attendance")</button>
+        <button type="button" class="photo-link" @onclick="() => GoTo(Step.Start)">Use a different photo</button>
+        </fieldset>
+        break;
+
+    case Step.Done:
+        <div class="photo-note good" role="status">Attendance is in the sheet</div>
+        @if (facesNotSaved)
+        {
+            <div class="photo-note">We couldn't save the faces this time, so we may ask for the same names again.</div>
+        }
+        <header><span class="eyebrow">Last step</span><h1>Share it to BAND</h1><p>The photo is labeled and the names are ready to paste.</p></header>
+        <div class="photo-frame"><img src="@photoUrl" alt="Group photo labeled with the AO, date, Q and count" /></div>
+        <section class="photo-card">
+            <h2>Names for the comment</h2>
+            <pre id="photo-names">@NamesText</pre>
+            @* Plain onclick: phones only allow sharing and copying straight from a tap. *@
+            <button type="button" class="photo-btn primary" onclick="f3Photo.share(this)">Share labeled photo</button>
+            <button type="button" class="photo-btn" onclick="f3Photo.save()">Save labeled photo</button>
+            <button type="button" class="photo-btn" onclick="f3Photo.copy(document.getElementById('photo-names').innerText, this)">Copy names</button>
+        </section>
+        @if (!facesNotSaved && newMen.Count > 0)
+        {
+            <section class="photo-card">
+                <div><h2>We will know @(newMen.Count == 1 ? newMen[0] : "the new guys") next time</h2><p>Let @(newMen.Count == 1 ? "him" : "them") know there is a way to opt out.</p></div>
+                <button type="button" class="photo-btn" onclick="f3Photo.copy(location.origin + '/faces/@Region', this)">Copy the opt-out link</button>
+            </section>
+        }
+        <button type="button" class="photo-link" @onclick="StartOver">Post another workout</button>
+        break;
+}
+</div>
+
+@code {
+    private enum Step { Loading, Passcode, Start, Names, Done }
+
+    [Parameter] public string Region { get; set; } = "";
+
+    private Step step = Step.Loading;
+    private Region? regionInfo;
+    private List<Ao> aos = [];
+    private List<string> roster = [];
+    private List<RegionNamingOption> namingRegions = [];
+    private string? passcode;
+    private string error = "";
+    private bool busy;
+
+    private DateTime date = DateTime.Today;
+    private string ao = "";
+    private string otherAo = "";
+    private bool isQSource;
+
+    private ElementReference camera, library;
+    private string photoUrl = "";
+    private double photoWidth, photoHeight;
+    private List<FaceMatch> faces = [];
+    private List<Pax> extras = [];
+    private FaceMatch? editing;
+    private bool addingExtra;
+    private bool facesNotSaved;
+    private List<string> newMen = [];
+
+    private string AoName => (ao == Index.AoOtherValue ? otherAo : ao).Trim();
+    private int Unsettled => faces.Count(f => !f.Settled);
+    private List<Pax> Everyone => faces.Where(f => f.Pax != null).Select(f => f.Pax!).Concat(extras)
+        .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    private string NamesText
+    {
+        get
+        {
+            string At(IEnumerable<Pax> list) => string.Join(", ", list.Select(p => "@" + p.Name));
+            var lines = new List<string>();
+            void Line(string label, List<Pax> list) { if (list.Count > 0) lines.Add($"{label}: {At(list)}"); }
+            Line("Q", Everyone.Where(p => p.IsQ).ToList());
+            Line("PAX", Everyone.Where(p => !p.IsQ && (!p.IsFng || p.IsDr)).ToList());
+            Line("FNG", Everyone.Where(p => !p.IsQ && p.IsFng && !p.IsDr).ToList());
+            return string.Join("\n", lines);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            regionInfo = await LambdaHelper.GetRegionAsync(Http, Region) ?? throw new InvalidOperationException("Unknown region");
+            aos = await LambdaHelper.GetAllLocationsAsync(Http, Region);
+            roster = (await LambdaHelper.GetPaxNamesAsync(Http, Region)).OrderBy(x => x).ToList();
+            namingRegions = await LambdaHelper.GetDownrangeNamingRegionsAsync(Http);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            error = "We couldn't load this region. Check your connection and refresh the page.";
+            return;
+        }
+        passcode = await JS.InvokeAsync<string?>("f3Photo.getPasscode", Region);
+        if (string.IsNullOrEmpty(passcode)) step = Step.Passcode;
+        else await SubmitPasscodeAsync(); // also wakes the face service while he picks the AO
+    }
+
+    private async Task SubmitPasscodeAsync()
+    {
+        await TryAsync(async () =>
+        {
+            await Faces.CheckAsync(Region, passcode!);
+            await JS.InvokeVoidAsync("f3Photo.setPasscode", Region, passcode);
+            step = Step.Start;
+        });
+        if (step == Step.Loading) step = Step.Passcode;
+    }
+
+    private void ChangeDate(DateTime? value)
+    {
+        if (value is not { } picked) return; // cleared: the box goes back to the date we have
+        if (picked.DayOfWeek != date.DayOfWeek) ao = "";
+        date = picked;
+    }
+
+    private void PickAo(Ao item)
+    {
+        ao = item.Name;
+        if (item.IsQSourceOnly) isQSource = true;
+    }
+
+    private Task ReadPhotoAsync(ElementReference input) => TryAsync(async () =>
+    {
+        string image;
+        try
+        {
+            image = await JS.InvokeAsync<string>("f3Photo.read", input);
+        }
+        catch (JSException)
+        {
+            throw new FacesException("We couldn't open that photo. Try a different one.");
+        }
+        var result = await Faces.MatchAsync(Region, passcode!, image);
+        photoUrl = await JS.InvokeAsync<string>("f3Photo.url");
+        (photoWidth, photoHeight, faces) = (result.Width, result.Height, result.Faces);
+        extras = [];
+        editing = null;
+        addingExtra = faces.Count == 0;
+        foreach (var face in faces.Where(f => f.Name != null))
+        {
+            // Someone archived since we learned his face isn't on the roster, so ask.
+            if (roster.Contains(face.Name!)) face.Pax = new Pax { Name = face.Name, IsOfficial = true };
+            else face.Name = null;
+        }
+        await GoToAsync(Step.Names);
+    });
+
+    private bool AlreadyListed(Pax pax, FaceMatch? except = null)
+    {
+        var listed = Everyone.Any(p => p.Name == pax.Name && p != except?.Pax);
+        error = listed ? $"{pax.Name} is already on the list." : "";
+        return listed;
+    }
+
+    private void NameFace(FaceMatch face, Pax pax)
+    {
+        if (AlreadyListed(pax, face)) return;
+        if (face.Pax is { } old) (pax.IsQ, pax.ExtraActivity) = (old.IsQ, old.ExtraActivity);
+        face.Pax = pax;
+        face.NotPax = false;
+        if (editing == face) editing = null;
+    }
+
+    private void MarkNotPax(FaceMatch face)
+    {
+        face.Pax = null;
+        face.NotPax = true;
+        if (editing == face) editing = null;
+        error = "";
+    }
+
+    private void Edit(FaceMatch? face) => (editing, error) = (face, "");
+
+    private async Task ShowFaceAsync(FaceMatch face)
+    {
+        Edit(face);
+        StateHasChanged(); // so the picker is on the page before we scroll to it
+        await JS.InvokeVoidAsync("f3Photo.show", FaceId(face));
+    }
+
+    private string FaceId(FaceMatch face) => $"face-{faces.IndexOf(face)}";
+
+    private void ToggleQ(Pax pax) => (pax.IsQ, error) = (!pax.IsQ, "");
+
+    private void AddExtra(Pax pax)
+    {
+        if (AlreadyListed(pax)) return;
+        extras.Add(pax);
+        addingExtra = false;
+    }
+
+    private void CancelExtra() => (addingExtra, error) = (false, "");
+
+    private void Remove(Pax pax)
+    {
+        error = "";
+        extras.Remove(pax);
+        if (faces.FirstOrDefault(f => f.Pax == pax) is { } face) MarkNotPax(face);
+    }
+
+    private async Task PostAsync()
+    {
+        var everyone = Everyone;
+        if (everyone.Count == 0) { error = "Add at least one PAX."; return; }
+        if (!everyone.Any(p => p.IsQ) && ao != Index.AoOtherValue) { error = "Tap Q next to whoever led the workout."; return; }
+
+        busy = true;
+        Edit(null);
+        try
+        {
+            await LambdaHelper.UploadPaxAsync(Http, Region, everyone, AoName, date, isQSource);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            error = "Attendance could not be posted. Please try again.";
+            busy = false;
+            return;
+        }
+
+        // New men are on the roster now, so the next workout must not add them again.
+        roster = roster.Concat(everyone.Where(p => p.IsFng).Select(p => p.Name)).OrderBy(x => x).ToList();
+
+        // Attendance is in. A problem saving faces must not look like a failed post.
+        try
+        {
+            await Faces.SaveAsync(Region, passcode!, faces);
+        }
+        catch (FacesException)
+        {
+            facesNotSaved = true;
+        }
+        newMen = faces.Where(f => f.Pax is { IsFng: true } p && !FacesClient.IsKid(p.Name)).Select(f => f.Pax!.Name).ToList();
+        var qs = string.Join(", ", everyone.Where(p => p.IsQ).Select(p => p.Name));
+        photoUrl = await JS.InvokeAsync<string>("f3Photo.label", AoName,
+            date.ToString("ddd, MMM d") + (qs == "" ? "" : $". Q: {qs}"), $"{everyone.Count} PAX");
+        busy = false;
+        await GoToAsync(Step.Done);
+    }
+
+    private void StartOver()
+    {
+        (faces, extras, newMen) = ([], [], []);
+        (ao, otherAo, isQSource, facesNotSaved) = ("", "", false, false);
+        GoTo(Step.Start);
+    }
+
+    private void GoTo(Step next) => _ = GoToAsync(next);
+
+    private async Task GoToAsync(Step next)
+    {
+        step = next;
+        error = "";
+        await JS.InvokeVoidAsync("scrollTo", 0, 0);
+    }
+
+    private async Task TryAsync(Func<Task> work)
+    {
+        busy = true;
+        error = "";
+        try
+        {
+            await work();
+        }
+        catch (FacesException ex)
+        {
+            error = ex.Message;
+            if (ex.BadPasscode) step = Step.Passcode;
+        }
+        busy = false;
+    }
+
+    private static RenderFragment Badge(Pax pax) => @<text>@if (pax.IsFng) { <em>@(pax.IsDr ? "DR" : "FNG")</em> }</text>;
+
+    private string BoxStyle(FaceMatch face) => FormattableString.Invariant(
+        $"left:{face.Box[0] / photoWidth:P2};top:{face.Box[1] / photoHeight:P2};width:{face.Box[2] / photoWidth:P2};height:{face.Box[3] / photoHeight:P2}").Replace(" %", "%");
+}

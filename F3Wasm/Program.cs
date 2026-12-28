@@ -24,4 +24,8 @@ var chatUrl = builder.Configuration["ChatApiUrl"] ?? "http://localhost:5055/";
 builder.Services.AddScoped(sp => new F3Wasm.Helpers.AnalyticsChatClient(
     new HttpClient { BaseAddress = new Uri(chatUrl), Timeout = TimeSpan.FromSeconds(135) }));
 
+var facesUrl = builder.Configuration["FacesUrl"] ?? "http://localhost:5070/";
+builder.Services.AddScoped(sp => new F3Wasm.Helpers.FacesClient(
+    new HttpClient { BaseAddress = new Uri(facesUrl), Timeout = TimeSpan.FromSeconds(60) }));
+
 await builder.Build().RunAsync();

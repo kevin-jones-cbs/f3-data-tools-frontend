@@ -3,6 +3,7 @@
 @using F3Wasm.Data
 @using F3Core.Regions
 @inject HttpClient Http
+@inject IConfiguration Configuration
 
 <PageTitle>F3 @Region.ToUpper() Importer</PageTitle>
 
@@ -16,6 +17,10 @@
     @if (aoList != null)
     {
         <div class="heading-actions" aria-label="Data maintenance actions">
+            @if (!string.IsNullOrEmpty(Configuration["FacesUrl"]))
+            {
+                <a class="btn btn-outline-secondary" href="/photo/@Region">Use a photo</a>
+            }
             <Button Color="Color.Secondary" Outline Clicked="OnMissingAoButtonClicked" Loading="isMissingDataLoading">
                 Check missing
             </Button>

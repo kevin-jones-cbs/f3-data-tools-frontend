@@ -1,0 +1,64 @@
+/* Photo attendance and face opt-out pages (shared, so not scoped). */
+.photo-page { width: min(100%, 520px); margin: 0 auto 4rem; display: grid; gap: 1rem; color: #242938; }
+.photo-page > * { min-width: 0; }
+.photo-page h1 { margin: 0; color: #121426; font-size: 1.75rem; font-weight: 750; letter-spacing: -.04em; line-height: 1.12; }
+.photo-page h2 { margin: 0; color: #171a2b; font-size: 1.05rem; font-weight: 750; letter-spacing: -.02em; }
+.photo-page p { margin: .25rem 0 0; color: #697386; font-size: .85rem; line-height: 1.45; }
+.photo-page .eyebrow { display: block; margin-bottom: .35rem; color: #326dcc; font-size: .7rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.photo-page label { margin: 0; }
+.photo-page fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 1rem; }
+.photo-page button:focus-visible, .photo-page .photo-btn:focus-within { outline: 3px solid rgba(52, 120, 246, .4); outline-offset: 2px; }
+
+.photo-card { min-width: 0; padding: 1.05rem; border: 1px solid #dfe4eb; border-radius: .85rem; display: grid; gap: .85rem; background: #fff; box-shadow: 0 8px 25px rgba(20, 27, 45, .04); }
+.photo-card.ask { border-color: #e9d09a; }
+.photo-step { display: flex; gap: .75rem; }
+.photo-step b { width: 1.8rem; height: 1.8rem; flex: 0 0 auto; display: grid; place-items: center; border-radius: .55rem; color: #245fc8; background: #edf4ff; font-size: .74rem; }
+
+.photo-btn { width: 100%; min-height: 3rem; padding: .5rem .75rem; border: 1px solid #d6dce5; border-radius: .65rem; display: grid; place-items: center; position: relative; color: #364153; background: #fff; font-size: .92rem; font-weight: 700; text-align: center; cursor: pointer; }
+.photo-btn.primary { border-color: #3478f6; color: #fff; background: #3478f6; }
+.photo-btn.pick { border-color: #7ca6f7; color: #204f9f; background: #f3f7ff; }
+.photo-btn:disabled { border-color: #dce1e8; color: #596376; background: #eef1f5; cursor: default; }
+.photo-btn input[type=file] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.photo-link { min-height: 2.75rem; padding: 0; border: 0; display: grid; place-items: center; color: #245fc8; background: none; font-size: .88rem; font-weight: 700; }
+.photo-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+
+.photo-field { display: grid; gap: .35rem; }
+.photo-field > span { color: #364153; font-size: .8rem; font-weight: 750; }
+.photo-page .form-control { min-height: 2.9rem; border-color: #d6dce5; border-radius: .62rem; color: #202534; font-size: 1rem; }
+.photo-check { min-height: 2.75rem; display: flex; align-items: center; gap: .5rem; color: #495365; font-size: .85rem; }
+.photo-check input { width: 1.25rem; height: 1.25rem; accent-color: #3478f6; }
+.photo-page p.photo-hint { margin: 0; }
+
+.photo-ao { min-height: 3.75rem; padding: .6rem .75rem; border: 1px solid #dce1e8; border-radius: .65rem; color: #242938; background: #fff; text-align: left; }
+.photo-ao.on { border-color: #7ca6f7; background: #f3f7ff; box-shadow: inset 0 0 0 1px #7ca6f7; }
+.photo-ao strong, .photo-ao small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-ao strong { font-size: .88rem; }
+.photo-ao small { color: #697386; font-size: .75rem; }
+
+.photo-note { padding: .8rem; border: 1px solid #d8e4fb; border-radius: .65rem; color: #42618e; background: #f3f7ff; font-size: .85rem; }
+.photo-note.good { border-color: #bfe2ce; color: #14663f; background: #edf9f2; font-weight: 700; }
+/* Sticks under the site header so it is seen from the buttons at the bottom of a long list. */
+.photo-note.bad { position: sticky; top: 5rem; z-index: 5; border-color: #efc4c0; color: #8f2119; background: #fff5f4; }
+
+.photo-frame { position: relative; }
+.photo-frame img { width: 100%; display: block; border-radius: .65rem; }
+.photo-box { position: absolute; padding: 0; border: 2px solid #7fe0ab; border-radius: 5px; background: none; }
+.photo-box::after { content: ""; position: absolute; inset: -8px; }
+.photo-box.ask { border-color: #ffc94d; box-shadow: 0 0 0 2px #121426; }
+
+.photo-who { display: flex; align-items: center; gap: .9rem; }
+.photo-who img { width: 92px; height: 92px; flex: 0 0 auto; border-radius: .75rem; }
+.photo-chip { min-width: 0; flex: 1; min-height: 2.75rem; padding: 0; border: 0; display: flex; align-items: center; gap: .55rem; background: none; text-align: left; }
+.photo-chip img, .photo-chip i { width: 40px; height: 40px; flex: 0 0 auto; border-radius: .6rem; }
+.photo-chip span { min-width: 0; overflow-wrap: anywhere; color: #364153; font-size: .92rem; font-weight: 650; }
+
+.photo-count { display: flex; align-items: center; justify-content: space-between; }
+.photo-count span { padding: .32rem .55rem; border-radius: 999px; color: #245fc8; background: #edf4ff; font-size: .75rem; font-weight: 850; }
+.photo-row { padding-top: .6rem; border-top: 1px solid #edf0f4; display: flex; align-items: center; gap: .6rem; }
+.photo-chip i { display: grid; place-items: center; color: #245fc8; background: #edf4ff; font-style: normal; font-weight: 800; }
+.photo-fix { padding: .85rem; border: 1px solid #7ca6f7; border-radius: .65rem; display: grid; gap: .55rem; background: #f3f7ff; }
+.photo-row em { margin-left: .4rem; padding: .15rem .4rem; border-radius: .35rem; color: #14663f; background: #edf9f2; font-size: .68rem; font-style: normal; font-weight: 800; }
+.photo-q, .photo-x { width: 2.75rem; height: 2.75rem; flex: 0 0 auto; border: 1px solid #d6dce5; border-radius: .6rem; color: #596376; background: #fff; font-weight: 800; }
+.photo-q.on { border-color: #3478f6; color: #fff; background: #3478f6; }
+.photo-x { width: 2rem; border-color: transparent; font-size: 1.2rem; }
+.photo-card pre { margin: 0; padding: .75rem; border: 1px solid #e0e5ec; border-radius: .65rem; color: #364153; background: #fbfcfd; font: inherit; font-size: .88rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

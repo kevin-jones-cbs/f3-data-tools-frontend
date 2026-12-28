@@ -1,0 +1,84 @@
+@page "/faces/{region}"
+@using F3Wasm.Data
+@using F3Wasm.Helpers
+@inject HttpClient Http
+@inject FacesClient Faces
+@inject IJSRuntime JS
+
+<PageTitle>F3 @Region.ToUpper() Face matching</PageTitle>
+
+<div class="photo-page">
+    <header><span class="eyebrow">Face matching</span><h1>Rather not be tagged by face?</h1><p>Turn it off here. You still get credit for every post, the Q just picks your name by hand.</p></header>
+    @if (error != "")
+    {
+        <div class="photo-note bad" role="alert">@error</div>
+    }
+    @if (done != "")
+    {
+        <div class="photo-note good" role="status">@done</div>
+    }
+    <section class="photo-card">
+        <div class="photo-field"><span>Your F3 name</span>
+            <Autocomplete TItem="string" TValue="string" Data="@roster" TextField="@(x => x)" ValueField="@(x => x)" @bind-SelectedValue="@name"
+                          Placeholder="Search for your name" Filter="AutocompleteFilter.Contains">
+                <NotFoundContent>No match on the roster.</NotFoundContent>
+            </Autocomplete>
+        </div>
+        <button type="button" class="photo-btn primary" disabled="@(busy || string.IsNullOrEmpty(name))" @onclick="OptOutAsync">Don't tag me</button>
+        @if (!string.IsNullOrEmpty(passcode))
+        {
+            <button type="button" class="photo-btn" disabled="@(busy || string.IsNullOrEmpty(name))" @onclick="OptInAsync">Turn it back on for him</button>
+        }
+    </section>
+    <section class="photo-card">
+        <div><h2>What we keep</h2><p>Your F3 name and a few sets of numbers that describe your face. No pictures.</p></div>
+        <div><h2>What it is for</h2><p>Filling in workout attendance. Nothing else.</p></div>
+        <div><h2>Where it lives</h2><p>On our own server. No outside face service sees it.</p></div>
+        <div><h2>How long</h2><p>Until you opt out, or about 12 months after your last photo.</p></div>
+        <div><h2>Kids</h2><p>We never save a 2.0's face.</p></div>
+    </section>
+</div>
+
+@code {
+    [Parameter] public string Region { get; set; } = "";
+
+    private List<string> roster = [];
+    private string? name, passcode;
+    private string error = "", done = "";
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        passcode = await JS.InvokeAsync<string?>("f3Photo.getPasscode", Region);
+        try
+        {
+            roster = (await LambdaHelper.GetPaxNamesAsync(Http, Region)).OrderBy(x => x).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            error = "We couldn't load the roster. Check your connection and refresh the page.";
+        }
+    }
+
+    private Task OptOutAsync() => RunAsync(() => Faces.OptOutAsync(Region, name!),
+        $"Done, {name}. Your face data is deleted and we will not save it again. Changed your mind? Ask whoever runs the data for your region.");
+
+    private Task OptInAsync() => RunAsync(() => Faces.OptInAsync(Region, passcode!, name!),
+        $"Face matching is back on for {name}. We will learn his face from the next photo.");
+
+    private async Task RunAsync(Func<Task> work, string message)
+    {
+        (busy, error, done) = (true, "", "");
+        try
+        {
+            await work();
+            done = message;
+        }
+        catch (FacesException ex)
+        {
+            error = ex.BadPasscode ? ex.Message : "That didn't go through. Please try again.";
+        }
+        busy = false;
+    }
+}
