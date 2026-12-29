@@ -6,7 +6,9 @@
 @using F3Wasm.Helpers
 @inject HttpClient Http
 @inject FacesClient Faces
+@inject AnalyticsChatClient Chat
 @inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>F3 @Region.ToUpper() Photo attendance</PageTitle>
 
@@ -41,13 +43,13 @@
             <div class="photo-pair">
                 @foreach (var item in aos.Where(x => x.DayOfWeek == date.DayOfWeek))
                 {
-                    <button type="button" class="photo-ao @(ao == item.Name ? "on" : "")" aria-pressed="@(ao == item.Name ? "true" : "false")" @onclick="() => PickAo(item)"><strong>@item.Name</strong><small>@item.City</small></button>
+                    <button type="button" class="photo-ao @(ao == item.Name ? "on" : "")" aria-pressed="@(ao == item.Name ? "true" : "false")" @onclick="() => PickAo(item.Name)"><strong>@item.Name</strong><small>@item.City</small></button>
                 }
-                <button type="button" class="photo-ao @(ao == Index.AoOtherValue ? "on" : "")" aria-pressed="@(ao == Index.AoOtherValue ? "true" : "false")" @onclick="() => ao = Index.AoOtherValue"><strong>Other</strong><small>Enter details</small></button>
+                <button type="button" class="photo-ao @(ao == Index.AoOtherValue ? "on" : "")" aria-pressed="@(ao == Index.AoOtherValue ? "true" : "false")" @onclick="() => PickAo(Index.AoOtherValue)"><strong>Other</strong><small>Enter details</small></button>
             </div>
             @if (ao == Index.AoOtherValue)
             {
-                <label class="photo-field"><span>Location name</span><input class="form-control" placeholder="Full Moon Ruck, etc." @bind="otherAo" @bind:event="oninput" /></label>
+                <label class="photo-field"><span>Location name</span><input class="form-control" autocomplete="off" data-1p-ignore placeholder="Full Moon Ruck, etc." @bind="otherAo" @bind:event="oninput" /></label>
             }
             @if (regionInfo!.HasQSourcePosts)
             {
@@ -115,7 +117,7 @@
                     }
                     else
                     {
-                        <div class="photo-chip"><i aria-hidden="true">@pax.Name[..1]</i><span>@pax.Name@Badge(pax)</span></div>
+                        <div class="photo-chip"><i aria-hidden="true">@pax.Name.Trim()[..1]</i><span>@pax.Name@Badge(pax)</span></div>
                     }
                     @if (regionInfo!.HasExtraActivity)
                     {
@@ -157,12 +159,55 @@
         }
         <header><span class="eyebrow">Last step</span><h1>Share it to BAND</h1><p>The photo is labeled and the names are ready to paste.</p></header>
         <div class="photo-frame"><img src="@photoUrl" alt="Group photo labeled with the AO, date, Q and count" /></div>
+        <form class="photo-card" @onsubmit="DesignAsync">
+            <div><h2>Change the look</h2><p>Say what you want on the photo. AI designs it from your words, the workout details and where the faces are. It never gets the photo.</p></div>
+            <input class="form-control" autocomplete="off" data-1p-ignore aria-label="What you want on the photo" maxlength="500" disabled="@designing"
+                   placeholder="@(design == null ? "Movie poster style, gold letters" : "Make the title bigger")" @bind="ask" @bind:event="oninput" />
+            @if (designError != "")
+            {
+                <div class="photo-note" role="alert">@designError</div>
+            }
+            <button type="submit" class="photo-btn" disabled="@(designing || busy || string.IsNullOrWhiteSpace(ask))">@(designing ? "Designing, about 10 seconds…" : design == null ? "Design it" : "Change it")</button>
+            @if (design != null && !designing)
+            {
+                <button type="button" class="photo-link" disabled="@busy" @onclick="PlainLabelAsync">Back to the plain label</button>
+            }
+        </form>
+        <section class="photo-card">
+            <div><h2>Logos</h2><p>Saved for next time. A site's logo only goes on that site's photos.</p></div>
+            <fieldset disabled="@(designing || busy)">
+            @foreach (var logo in logos)
+            {
+                <div class="photo-row" @key="logo.Key">
+                    <label class="photo-chip"><input type="checkbox" checked="@logo.On" @onchange="() => ToggleLogoAsync(logo)" /><img class="photo-logo" src="data:image/png;base64,@logo.Image" alt="" /><span>@logo.Name</span></label>
+                    <button type="button" class="photo-x" aria-label="Remove the @logo.Name logo" @onclick="() => RemoveLogoAsync(logo)">×</button>
+                </div>
+            }
+            @if (newLogo == null)
+            {
+                <label class="photo-btn">Add or replace a logo<input @ref="logoFile" type="file" accept="image/*" aria-label="Add or replace a logo" @onchange="ReadLogoAsync" /></label>
+            }
+            else
+            {
+                <div class="photo-fix">
+                    <div class="photo-chip"><img class="photo-logo" src="data:image/png;base64,@newLogo" alt="Your new logo" /><span>Which photos get this logo?</span></div>
+                    <button type="button" class="photo-btn pick" @onclick="@(() => SaveLogoAsync(""))">All of @regionInfo!.DisplayName@(Replaces("region"))</button>
+                    <button type="button" class="photo-btn pick" @onclick="() => SaveLogoAsync(AoName)">Just @AoName@(Replaces("site"))</button>
+                    <button type="button" class="photo-link" @onclick="() => newLogo = null">Cancel</button>
+                </div>
+            }
+            </fieldset>
+            @if (logoError != "")
+            {
+                <div class="photo-note" role="alert">@logoError</div>
+            }
+        </section>
         <section class="photo-card">
             <h2>Names for the comment</h2>
             <pre id="photo-names">@NamesText</pre>
             @* Plain onclick: phones only allow sharing and copying straight from a tap. *@
-            <button type="button" class="photo-btn primary" onclick="f3Photo.share(this)">Share labeled photo</button>
-            <button type="button" class="photo-btn" onclick="f3Photo.save()">Save labeled photo</button>
+            <button type="button" class="photo-btn primary" disabled="@busy" onclick="f3Photo.share(this)">Share labeled photo</button>
+            <button type="button" class="photo-btn" disabled="@busy" onclick="f3Photo.save()">Save labeled photo</button>
             <button type="button" class="photo-btn" onclick="f3Photo.copy(document.getElementById('photo-names').innerText, this)">Copy names</button>
         </section>
         @if (!facesNotSaved && newMen.Count > 0)
@@ -172,7 +217,7 @@
                 <button type="button" class="photo-btn" onclick="f3Photo.copy(location.origin + '/faces/@Region', this)">Copy the opt-out link</button>
             </section>
         }
-        <button type="button" class="photo-link" @onclick="StartOver">Post another workout</button>
+        <button type="button" class="photo-link" disabled="@(designing || busy)" @onclick="StartOver">Post another workout</button>
         break;
 }
 </div>
@@ -206,16 +251,36 @@
     private bool facesNotSaved;
     private List<string> newMen = [];
 
+    private string ask = "";
+    private string? design; // the SVG on the photo now, or null for the plain label
+    private bool designing;
+    private bool gone; // he left the page, so a late design must not land on his next photo
+    private string designError = "";
+
+    private sealed class PhotoLogo(string key, string name, string image)
+    {
+        public string Key => key; // "region" or "site"
+        public string Name => name;
+        public string Image => image;
+        public bool On { get; set; } = true;
+    }
+
+    private List<PhotoLogo> logos = [];
+    private ElementReference logoFile;
+    private string? newLogo; // picked, waiting for him to say where it goes
+    private string logoError = "";
+
     private string AoName => (ao == Index.AoOtherValue ? otherAo : ao).Trim();
     private int Unsettled => faces.Count(f => !f.Settled);
+    // Some roster names have line breaks around them. Keep them as is for the sheet, but trim to sort and show them.
     private List<Pax> Everyone => faces.Where(f => f.Pax != null).Select(f => f.Pax!).Concat(extras)
-        .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        .OrderBy(p => p.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToList();
 
     private string NamesText
     {
         get
         {
-            string At(IEnumerable<Pax> list) => string.Join(", ", list.Select(p => "@" + p.Name));
+            string At(IEnumerable<Pax> list) => string.Join(", ", list.Select(p => "@" + p.Name.Trim()));
             var lines = new List<string>();
             void Line(string label, List<Pax> list) { if (list.Count > 0) lines.Add($"{label}: {At(list)}"); }
             Line("Q", Everyone.Where(p => p.IsQ).ToList());
@@ -231,7 +296,7 @@
         {
             regionInfo = await LambdaHelper.GetRegionAsync(Http, Region) ?? throw new InvalidOperationException("Unknown region");
             aos = await LambdaHelper.GetAllLocationsAsync(Http, Region);
-            roster = (await LambdaHelper.GetPaxNamesAsync(Http, Region)).OrderBy(x => x).ToList();
+            roster = (await LambdaHelper.GetPaxNamesAsync(Http, Region)).OrderBy(x => x.Trim()).ToList();
             namingRegions = await LambdaHelper.GetDownrangeNamingRegionsAsync(Http);
         }
         catch (Exception ex)
@@ -259,14 +324,16 @@
     private void ChangeDate(DateTime? value)
     {
         if (value is not { } picked) return; // cleared: the box goes back to the date we have
-        if (picked.DayOfWeek != date.DayOfWeek) ao = "";
+        if (picked.DayOfWeek != date.DayOfWeek) PickAo("");
         date = picked;
     }
 
-    private void PickAo(Ao item)
+    private void PickAo(string name)
     {
-        ao = item.Name;
-        if (item.IsQSourceOnly) isQSource = true;
+        bool QSourceOnly(string site) => aos.Any(x => x.Name == site && x.DayOfWeek == date.DayOfWeek && x.IsQSourceOnly);
+        if (QSourceOnly(name)) isQSource = true;
+        else if (QSourceOnly(ao)) isQSource = false; // it was checked for that site, not by him
+        ao = name;
     }
 
     private Task ReadPhotoAsync(ElementReference input) => TryAsync(async () =>
@@ -286,26 +353,30 @@
         extras = [];
         editing = null;
         addingExtra = faces.Count == 0;
-        foreach (var face in faces.Where(f => f.Name != null))
+        foreach (var face in faces)
         {
-            // Someone archived since we learned his face isn't on the roster, so ask.
-            if (roster.Contains(face.Name!)) face.Pax = new Pax { Name = face.Name, IsOfficial = true };
-            else face.Name = null;
+            // Faces are saved under the trimmed name. Someone archived since we learned his face isn't on the roster, so ask.
+            face.Name = OnRoster(face.Name);
+            face.Guesses = face.Guesses.Select(OnRoster).OfType<string>().ToList();
+            if (face.Name != null) face.Pax = new Pax { Name = face.Name, IsOfficial = true };
         }
         await GoToAsync(Step.Names);
     });
 
+    private string? OnRoster(string? name) => roster.FirstOrDefault(x => string.Equals(x.Trim(), name, StringComparison.OrdinalIgnoreCase));
+
     private bool AlreadyListed(Pax pax, FaceMatch? except = null)
     {
-        var listed = Everyone.Any(p => p.Name == pax.Name && p != except?.Pax);
-        error = listed ? $"{pax.Name} is already on the list." : "";
+        var listed = Everyone.Any(p => p != except?.Pax && string.Equals(p.Name.Trim(), pax.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+        error = listed ? $"{pax.Name.Trim()} is already on the list." : "";
         return listed;
     }
 
     private void NameFace(FaceMatch face, Pax pax)
     {
         if (AlreadyListed(pax, face)) return;
-        if (face.Pax is { } old) (pax.IsQ, pax.ExtraActivity) = (old.IsQ, old.ExtraActivity);
+        // Q is not carried over: it may have been meant for the name that was there. Posting asks for a Q if none is left.
+        if (face.Pax is { } old) pax.ExtraActivity = old.ExtraActivity;
         face.Pax = pax;
         face.NotPax = false;
         if (editing == face) editing = null;
@@ -369,7 +440,7 @@
         }
 
         // New men are on the roster now, so the next workout must not add them again.
-        roster = roster.Concat(everyone.Where(p => p.IsFng).Select(p => p.Name)).OrderBy(x => x).ToList();
+        roster = roster.Concat(everyone.Where(p => p.IsFng).Select(p => p.Name)).OrderBy(x => x.Trim()).ToList();
 
         // Attendance is in. A problem saving faces must not look like a failed post.
         try
@@ -381,16 +452,154 @@
             facesNotSaved = true;
         }
         newMen = faces.Where(f => f.Pax is { IsFng: true } p && !FacesClient.IsKid(p.Name)).Select(f => f.Pax!.Name).ToList();
-        var qs = string.Join(", ", everyone.Where(p => p.IsQ).Select(p => p.Name));
-        photoUrl = await JS.InvokeAsync<string>("f3Photo.label", AoName,
-            date.ToString("ddd, MMM d") + (qs == "" ? "" : $". Q: {qs}"), $"{everyone.Count} PAX");
+        await LoadLogosAsync();
+        await PlainLabelAsync();
         busy = false;
         await GoToAsync(Step.Done);
     }
 
+    private string QNames => string.Join(", ", Everyone.Where(p => p.IsQ).Select(p => p.Name.Trim()));
+
+    private async Task PlainLabelAsync()
+    {
+        (design, designError) = (null, "");
+        photoUrl = await JS.InvokeAsync<string>("f3Photo.label", AoName,
+            date.ToString("ddd, MMM d") + (QNames == "" ? "" : $". Q: {QNames}"), $"{Everyone.Count} PAX", Boxes);
+    }
+
+    private int[][] Boxes => faces.Select(f => f.Box.Select(v => (int)Math.Round(v)).ToArray()).ToArray();
+
+    private string Replaces(string key) => logos.Any(l => l.Key == key) ? " (replaces the one there)" : "";
+
+    private async Task LoadLogosAsync()
+    {
+        (logos, logoError) = ([], "");
+        try
+        {
+            var saved = await Faces.LogosAsync(Region, passcode!, AoName);
+            if (saved.Region != null) logos.Add(new("region", regionInfo!.DisplayName, saved.Region));
+            if (saved.Site != null) logos.Add(new("site", AoName, saved.Site));
+        }
+        catch (FacesException ex)
+        {
+            logoError = ex.Message;
+        }
+        await UseLogosAsync();
+    }
+
+    private async Task UseLogosAsync() =>
+        await JS.InvokeVoidAsync("f3Photo.setLogos", logos.Where(l => l.On).Select(l => new { l.Key, l.Image }));
+
+    private async Task ReadLogoAsync()
+    {
+        logoError = "";
+        try
+        {
+            newLogo = await JS.InvokeAsync<string>("f3Photo.readLogo", logoFile);
+        }
+        catch (JSException)
+        {
+            logoError = "We couldn't open that image. Try a PNG.";
+        }
+    }
+
+    private Task SaveLogoAsync(string site) => ChangeLogosAsync(async () =>
+    {
+        await Faces.SaveLogoAsync(Region, passcode!, site, newLogo);
+        var key = site == "" ? "region" : "site";
+        logos.RemoveAll(l => l.Key == key);
+        logos.Add(new(key, site == "" ? regionInfo!.DisplayName : site, newLogo!));
+        newLogo = null;
+    });
+
+    private Task ToggleLogoAsync(PhotoLogo logo) => ChangeLogosAsync(() =>
+    {
+        logo.On = !logo.On;
+        return Task.CompletedTask;
+    });
+
+    private async Task RemoveLogoAsync(PhotoLogo logo)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Remove the {logo.Name} logo for everyone? To leave it off just this photo, uncheck it instead.")) return;
+        await ChangeLogosAsync(async () =>
+        {
+            await Faces.SaveLogoAsync(Region, passcode!, logo.Key == "region" ? "" : AoName, null);
+            logos.Remove(logo);
+        });
+    }
+
+    // Changes the logos, then redraws the photo with whatever label is on it now.
+    private async Task ChangeLogosAsync(Func<Task> change)
+    {
+        (busy, logoError) = (true, "");
+        try
+        {
+            await change();
+            await UseLogosAsync();
+            var drawn = design == null ? null : await JS.InvokeAsync<string?>("f3Photo.design", design, Boxes, true);
+            if (drawn != null) photoUrl = drawn;
+            else
+            {
+                if (design != null) logoError = "That logo and the design together hid the photo, so we went back to the plain label.";
+                await PlainLabelAsync();
+            }
+        }
+        catch (FacesException ex)
+        {
+            logoError = ex.Message;
+        }
+        busy = false;
+    }
+
+    private sealed record PhotoLayout(int Width, int Height, int[][] Light, LogoShape[] Logos);
+    private sealed record LogoShape(string Key, double Shape);
+
+    private async Task DesignAsync()
+    {
+        (designing, designError) = (true, "");
+        try
+        {
+            var layout = await JS.InvokeAsync<PhotoLayout>("f3Photo.layout");
+            var boxes = Boxes;
+            Task<string> Ask(string? last, bool coversFace) => Chat.DesignLabelAsync(new
+            {
+                Region, passcode, site = AoName, date = date.ToString("ddd, MMM d"), q = QNames, pax = Everyone.Count,
+                layout.Width, layout.Height, layout.Light, faces = boxes, ask, last, coversFace,
+                logos = layout.Logos.Select(s => new { s.Key, logos.First(l => l.Key == s.Key).Name, s.Shape })
+            });
+
+            var svg = await Ask(design, false);
+            if (gone) return;
+            var drawn = await JS.InvokeAsync<string?>("f3Photo.design", svg, boxes, false);
+            if (drawn == null)
+            {
+                // It covers a face or hides the photo. Give it one chance to move, then let him judge: he may have asked for sunglasses.
+                svg = await Ask(svg, true);
+                if (gone) return;
+                drawn = await JS.InvokeAsync<string?>("f3Photo.design", svg, boxes, true);
+            }
+            if (drawn == null) designError = "That design hid the photo, so we didn't use it. Try wording it differently.";
+            else (photoUrl, design, ask) = (drawn, svg, "");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == null && ex.InnerException == null)
+        {
+            designError = ex.Message; // written by DesignLabelAsync
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JSException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            Console.WriteLine(ex);
+            designError = "That one didn't work. Try again, or word it differently.";
+        }
+        designing = false;
+    }
+
+    public void Dispose() => gone = true;
+
     private void StartOver()
     {
+        (ask, design, designError) = ("", null, "");
         (faces, extras, newMen) = ([], [], []);
+        (logos, newLogo, logoError) = ([], null, "");
         (ao, otherAo, isQSource, facesNotSaved) = ("", "", false, false);
         GoTo(Step.Start);
     }

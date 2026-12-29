@@ -20,6 +20,9 @@ public sealed class FaceMatch
 
 public sealed record FaceMatches(double Width, double Height, List<FaceMatch> Faces);
 
+/// <summary>PNGs in base64, or null when there is none.</summary>
+public sealed record SavedLogos(string? Region, string? Site);
+
 /// <summary>Message is always safe to show.</summary>
 public sealed class FacesException(string message, bool badPasscode = false) : Exception(message)
 {
@@ -53,7 +56,14 @@ public sealed class FacesClient(HttpClient http)
     public Task OptInAsync(string region, string passcode, string name) =>
         CallAsync<JsonElement>(new { action = "optIn", region, passcode, name });
 
-    private async Task<T> CallAsync<T>(object body)
+    public Task<SavedLogos> LogosAsync(string region, string passcode, string site) =>
+        CallAsync<SavedLogos>(new { action = "logos", region, passcode, site }, "We couldn't load the logos.");
+
+    // An empty site means the whole region. No image removes the logo.
+    public Task SaveLogoAsync(string region, string passcode, string site, string? image) =>
+        CallAsync<JsonElement>(new { action = "saveLogo", region, passcode, site, image }, "We couldn't save that logo. Please try again.");
+
+    private async Task<T> CallAsync<T>(object body, string unavailable = Unavailable)
     {
         try
         {
@@ -63,11 +73,11 @@ public sealed class FacesClient(HttpClient http)
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 throw new FacesException("That passcode is not right.", badPasscode: true);
             throw new FacesException(response.StatusCode == System.Net.HttpStatusCode.NotFound
-                ? "Photo attendance is not set up for this region yet." : Unavailable);
+                ? "Photo attendance is not set up for this region yet." : unavailable);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
-            throw new FacesException(Unavailable);
+            throw new FacesException(unavailable);
         }
     }
 }

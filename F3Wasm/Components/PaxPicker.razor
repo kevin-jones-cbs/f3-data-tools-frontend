@@ -13,7 +13,8 @@
             }
         </div>
     }
-    <Autocomplete TItem="string" TValue="string" Data="@Roster" TextField="@(x => x)" ValueField="@(x => x)"
+    @* The space stops the box from picking "Rec" on its own while someone types "Reckless". *@
+    <Autocomplete TItem="string" TValue="string" Data="@Roster" TextField="@(x => " " + x.Trim())" ValueField="@(x => x)"
                   SelectedValue="@picked" SelectedValueChanged="@PickRosterAsync" Placeholder="Search the roster"
                   Filter="AutocompleteFilter.Contains">
         <NotFoundContent>No match on the roster.</NotFoundContent>
@@ -31,7 +32,7 @@ else
 {
     <label class="photo-field">
         <span>@(addingKid ? "2.0's name" : "His F3 name")</span>
-        <input class="form-control" @bind="adding.Name" @bind:event="oninput" />
+        <input class="form-control" autocomplete="off" data-1p-ignore @bind="adding.Name" @bind:event="oninput" />
     </label>
     @if (addingKid)
     {

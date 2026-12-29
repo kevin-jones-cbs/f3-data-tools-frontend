@@ -44,6 +44,17 @@ public sealed class AnalyticsChatClient(HttpClient http)
         throw new HttpRequestException("The connection ended before the answer finished. Please try again.");
     }
 
+    /// <summary>Returns the SVG overlay for a group photo. Exception messages are safe to show.</summary>
+    public async Task<string> DesignLabelAsync(object request)
+    {
+        using var response = await http.PostAsJsonAsync("chat/label", request);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException((int)response.StatusCode is 401 or 503
+                ? "Designs are not set up for this region yet."
+                : "That one didn't work. Try again, or word it differently.");
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("svg").GetString()!;
+    }
+
     public async Task<JsonElement> GetAdminAsync(string path, CancellationToken ct, string password)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "admin/chats" + path);
