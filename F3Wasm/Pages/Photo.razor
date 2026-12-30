@@ -68,8 +68,7 @@
             }
             else
             {
-                <label class="photo-btn primary">Take photo<input @ref="camera" type="file" accept="image/*" capture="environment" @onchange="() => ReadPhotoAsync(camera)" /></label>
-                <label class="photo-btn">Choose from library<input @ref="library" type="file" accept="image/*" @onchange="() => ReadPhotoAsync(library)" /></label>
+                <label class="photo-btn primary">Upload photo<input @ref="photoFile" type="file" accept="image/*" @onchange="() => ReadPhotoAsync(photoFile)" /></label>
             }
             <p class="photo-hint">Best results: everyone facing the camera, headlamps off, nobody hidden in the back row.</p>
         </section>
@@ -243,7 +242,7 @@
     private bool isQSource;
     private bool practice; // walk through everything, but write no attendance and no faces. Stays on for his next photo.
 
-    private ElementReference camera, library;
+    private ElementReference photoFile;
     private string photoUrl = "";
     private double photoWidth, photoHeight;
     private List<FaceMatch> faces = [];
