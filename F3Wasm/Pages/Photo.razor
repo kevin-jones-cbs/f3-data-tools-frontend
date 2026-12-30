@@ -146,13 +146,14 @@
                 <button type="button" class="photo-link" @onclick="() => addingExtra = true">Add someone we missed</button>
             }
         </section>
-        <button type="button" class="photo-btn primary" disabled="@(Unsettled > 0)" @onclick="PostAsync">@(busy ? "Posting…" : Unsettled > 0 ? $"{Unsettled} left to name" : "Post attendance")</button>
+        <label class="photo-check"><input type="checkbox" @bind="practice" /> Practice run: don't add this to the sheet</label>
+        <button type="button" class="photo-btn primary" disabled="@(Unsettled > 0)" @onclick="PostAsync">@(busy ? (practice ? "Finishing…" : "Posting…") : Unsettled > 0 ? $"{Unsettled} left to name" : practice ? "Finish practice run" : "Post attendance")</button>
         <button type="button" class="photo-link" @onclick="() => GoTo(Step.Start)">Use a different photo</button>
         </fieldset>
         break;
 
     case Step.Done:
-        <div class="photo-note good" role="status">Attendance is in the sheet</div>
+        <div class="photo-note good" role="status">@(practice ? "Practice run. Nothing was added to the sheet, and no faces were saved." : "Attendance is in the sheet")</div>
         @if (facesNotSaved)
         {
             <div class="photo-note">We couldn't save the faces this time, so we may ask for the same names again.</div>
@@ -240,6 +241,7 @@
     private string ao = "";
     private string otherAo = "";
     private bool isQSource;
+    private bool practice; // walk through everything, but write no attendance and no faces. Stays on for his next photo.
 
     private ElementReference camera, library;
     private string photoUrl = "";
@@ -427,31 +429,34 @@
 
         busy = true;
         Edit(null);
-        try
+        if (!practice)
         {
-            await LambdaHelper.UploadPaxAsync(Http, Region, everyone, AoName, date, isQSource);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine(ex);
-            error = "Attendance could not be posted. Please try again.";
-            busy = false;
-            return;
-        }
+            try
+            {
+                await LambdaHelper.UploadPaxAsync(Http, Region, everyone, AoName, date, isQSource);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex);
+                error = "Attendance could not be posted. Please try again.";
+                busy = false;
+                return;
+            }
 
-        // New men are on the roster now, so the next workout must not add them again.
-        roster = roster.Concat(everyone.Where(p => p.IsFng).Select(p => p.Name)).OrderBy(x => x.Trim()).ToList();
+            // New men are on the roster now, so the next workout must not add them again.
+            roster = roster.Concat(everyone.Where(p => p.IsFng).Select(p => p.Name)).OrderBy(x => x.Trim()).ToList();
 
-        // Attendance is in. A problem saving faces must not look like a failed post.
-        try
-        {
-            await Faces.SaveAsync(Region, passcode!, faces);
+            // Attendance is in. A problem saving faces must not look like a failed post.
+            try
+            {
+                await Faces.SaveAsync(Region, passcode!, faces);
+            }
+            catch (FacesException)
+            {
+                facesNotSaved = true;
+            }
+            newMen = faces.Where(f => f.Pax is { IsFng: true } p && !FacesClient.IsKid(p.Name)).Select(f => f.Pax!.Name).ToList();
         }
-        catch (FacesException)
-        {
-            facesNotSaved = true;
-        }
-        newMen = faces.Where(f => f.Pax is { IsFng: true } p && !FacesClient.IsKid(p.Name)).Select(f => f.Pax!.Name).ToList();
         await LoadLogosAsync();
         await PlainLabelAsync();
         busy = false;
