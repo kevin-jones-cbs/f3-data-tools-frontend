@@ -16,7 +16,7 @@
     }
 </style>
 
-<div class="mb-2" style="font-style:italic">The Forge Challenge is achieving 200 posts, attending each location 4 times, 10 Qs, attending Q Source 10 times, leading 2 Q Source sessions, bringing 1 FNG, and attending 1 5K in @DateTime.Now.Year.</div>
+<div class="mb-2" style="font-style:italic">The Forge Challenge is achieving 200 posts, attending each location 4 times, 10 Qs, attending Q Source 10 times, leading 2 Q Source sessions, bringing 1 FNG, attending 1 5K, completing 1 Long Run at Isengard, and completing 12 Pre-Runs (1 per month) in @DateTime.Now.Year.</div>
 
 <button class="btn btn-primary mb-2" @onclick="ExportToCsv">Export To Csv</button>
 
@@ -56,6 +56,8 @@
                     <ProgressContainer Label="Q Source Qs" Value="@context.QSourceLeadCount" MaxValue="QSourceLeadMax" Color="Color.Primary" />
                     <ProgressContainer Label="FNGs" Value="@context.NumberOfFngs" MaxValue="FngMax" Color="Color.Danger" />
                     <ProgressContainer Label="5Ks" Value="@context.NumberOf5Ks" MaxValue="FiveKMax" Color="Color.Secondary" />
+                    <ProgressContainer Label="Long Run" Value="@context.NumberOfLongRuns" MaxValue="LongRunMax" Color="Color.Dark" />
+                    <ProgressContainer Label="Pre-Runs" Value="@context.PreRunMonths" MaxValue="PreRunMonthsMax" Color="Color.Success" />
                 </div>
             </DisplayTemplate>
         </DataGridColumn>
@@ -82,7 +84,7 @@
     [Parameter]
     public Region RegionInfo { get; set; }
 
-    private List<ForgeChallenge> ForgeChallengeData { get; set; }
+    private List<ForgeChallenge> ForgeChallengeData { get; set; } = new();
 
     [Inject]
     private IJSRuntime JSRuntime { get; set; }
@@ -99,11 +101,13 @@
     private static int QSourceLeadMax = 2;
     private static int FngMax = 1;
     private static int FiveKMax = 1;
+    private static int LongRunMax = 1;
+    private static int PreRunMonthsMax = 12;
     private int CompletedSitesMax = 0; // Will be calculated based on number of AOs
 
     protected override async Task OnInitializedAsync()
     {
-        ForgeChallengeData = await LambdaHelper.GetForgeChallengeDataAsync(Http);
+        ForgeChallengeData = await LambdaHelper.GetForgeChallengeDataAsync(Http) ?? new List<ForgeChallenge>();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -129,7 +133,7 @@
         ForgeRows = new List<ForgeDisplayRow>();
 
         // Create a dictionary to quickly look up the Forge challenge data by PAX name
-        var challengeDataByPax = ForgeChallengeData
+        var challengeDataByPax = (ForgeChallengeData ?? new List<ForgeChallenge>())
             .Where(c => !string.IsNullOrWhiteSpace(c.PaxName))
             .GroupBy(c => c.PaxName.Trim())
             .ToDictionary(g => g.Key, g => g.First());
@@ -140,9 +144,13 @@
             var qCount = paxPosts[pax].Count(x => x.IsQ);
             var qSourceAttendCount = paxQSourcePosts.ContainsKey(pax) ? paxQSourcePosts[pax].Count : 0;
             var qSourceLeadCount = paxQSourcePosts.ContainsKey(pax) ? paxQSourcePosts[pax].Count(x => x.IsQ) : 0;
+            var preRunMonths = CountDistinctPreRunMonths(paxPosts[pax], thisYear);
 
             // Get the Forge challenge data for this PAX, or use default values if not found
             var challengeData = challengeDataByPax.ContainsKey(pax) ? challengeDataByPax[pax] : new ForgeChallenge();
+            var numberOfFngs = challengeData?.NumberOfFngs ?? 0;
+            var numberOf5Ks = challengeData?.NumberOf5Ks ?? 0;
+            var numberOfLongRuns = challengeData?.NumberOfLongRuns ?? 0;
 
             // Calculate how many sites have been attended 4+ times
             var siteAttendanceCounts = paxPosts[pax]
@@ -160,14 +168,16 @@
                 QCount = qCount,
                 QSourceAttendCount = qSourceAttendCount,
                 QSourceLeadCount = qSourceLeadCount,
-                NumberOfFngs = challengeData?.NumberOfFngs ?? 0,
-                NumberOf5Ks = challengeData?.NumberOf5Ks ?? 0,
+                NumberOfFngs = numberOfFngs,
+                NumberOf5Ks = numberOf5Ks,
+                NumberOfLongRuns = numberOfLongRuns,
+                PreRunMonths = preRunMonths,
                 CompletedSites = completedSites,
                 ChallengePercent = CalculateChallengePercent(
-                    postCount, completedSites, qCount,
+                    postCount, completedSites, CompletedSitesMax, qCount,
                     qSourceAttendCount, qSourceLeadCount,
-                    challengeData?.NumberOfFngs ?? 0,
-                    challengeData?.NumberOf5Ks ?? 0)
+                    numberOfFngs, numberOf5Ks,
+                    numberOfLongRuns, preRunMonths)
             });
         }
 
@@ -181,41 +191,40 @@
         ForgeRows = ForgeRows.OrderByDescending(x => x.ChallengePercent).ToList();
     }
 
-    private int CalculateChallengePercent(
-        int totalPosts, int completedSites, int qCount,
-        int qSourceAttendCount, int qSourceLeadCount,
-        int numberOfFngs, int numberOfFiveKs)
+    public static int CountDistinctPreRunMonths(IEnumerable<Post> posts, int year)
     {
-        // Calculate individual percentages (capped at 100%)
-        int totalPostsPercent = Math.Min(100, GetPercent(totalPosts, TotalPostsMax));
-        int completedSitesPercent = Math.Min(100, GetPercent(completedSites, CompletedSitesMax));
-        int qCountPercent = Math.Min(100, GetPercent(qCount, QCountMax));
-        int qSourceAttendPercent = Math.Min(100, GetPercent(qSourceAttendCount, QSourceAttendMax));
-        int qSourceLeadPercent = Math.Min(100, GetPercent(qSourceLeadCount, QSourceLeadMax));
-        int fngPercent = Math.Min(100, GetPercent(numberOfFngs, FngMax));
-        int fiveKPercent = Math.Min(100, GetPercent(numberOfFiveKs, FiveKMax));
+        return posts
+            .Where(x => x.Date.Year == year && x.ExtraActivity)
+            .Select(x => x.Date.Month)
+            .Distinct()
+            .Count();
+    }
 
+    public static int CalculateChallengePercent(
+        int totalPosts, int completedSites, int completedSitesMax, int qCount,
+        int qSourceAttendCount, int qSourceLeadCount,
+        int numberOfFngs, int numberOfFiveKs,
+        int numberOfLongRuns, int preRunMonths)
+    {
         // Sum of all max values
-        int totalMax = TotalPostsMax + CompletedSitesMax + QCountMax + QSourceAttendMax +
-                      QSourceLeadMax + FngMax + FiveKMax;
+        int totalMax = TotalPostsMax + completedSitesMax + QCountMax + QSourceAttendMax +
+                      QSourceLeadMax + FngMax + FiveKMax + LongRunMax + PreRunMonthsMax;
 
         // Sum of actual values (capped at their respective maximums)
         int totalActual = Math.Min(totalPosts, TotalPostsMax) +
-                         Math.Min(completedSites, CompletedSitesMax) +
+                         Math.Min(completedSites, completedSitesMax) +
                          Math.Min(qCount, QCountMax) +
                          Math.Min(qSourceAttendCount, QSourceAttendMax) +
                          Math.Min(qSourceLeadCount, QSourceLeadMax) +
                          Math.Min(numberOfFngs, FngMax) +
-                         Math.Min(numberOfFiveKs, FiveKMax);
+                         Math.Min(numberOfFiveKs, FiveKMax) +
+                         Math.Min(numberOfLongRuns, LongRunMax) +
+                         Math.Min(preRunMonths, PreRunMonthsMax);
+
+        if (totalMax == 0) return 0;
 
         // Overall percentage
         return (int)((double)totalActual / totalMax * 100);
-    }
-
-    private int GetPercent(int value, int max)
-    {
-        if (max == 0) return 0;
-        return (int)((double)value / max * 100);
     }
 
     private async Task ExportToCsv()
@@ -223,13 +232,14 @@
         var csv = new StringBuilder();
 
         // Add header row
-        csv.AppendLine("PaxName,TotalPosts,CompletedSites,QCount,QSourceAttendCount,QSourceLeadCount,NumberOfFngs,NumberOf5Ks,ChallengePercent");
+        csv.AppendLine("PaxName,TotalPosts,CompletedSites,QCount,QSourceAttendCount,QSourceLeadCount,NumberOfFngs,NumberOf5Ks,NumberOfLongRuns,PreRunMonths,ChallengePercent");
 
         // Add data rows
         foreach (var item in ForgeRows)
         {
             csv.AppendLine($"{item.PaxName},{item.TotalPosts},{item.CompletedSites},{item.QCount}," +
-                          $"{item.QSourceAttendCount},{item.QSourceLeadCount},{item.NumberOfFngs},{item.NumberOf5Ks},{item.ChallengePercent}");
+                          $"{item.QSourceAttendCount},{item.QSourceLeadCount},{item.NumberOfFngs},{item.NumberOf5Ks}," +
+                          $"{item.NumberOfLongRuns},{item.PreRunMonths},{item.ChallengePercent}");
         }
 
         await JSRuntime.InvokeVoidAsync("downloadFile", $"ForgeChallenge_{DateTime.Now.ToShortDateString()}.csv", csv.ToString());
@@ -255,6 +265,8 @@
         public int QSourceLeadCount { get; set; }
         public int NumberOfFngs { get; set; }
         public int NumberOf5Ks { get; set; }
+        public int NumberOfLongRuns { get; set; }
+        public int PreRunMonths { get; set; }
         public int ChallengePercent { get; set; }
     }
 }

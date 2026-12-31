@@ -194,7 +194,7 @@ namespace F3Wasm.Data
         {
             var response = await CallF3LambdaAsync(client, new FunctionInput { Action = LambdaActions.GetForgeChallenge, Region = "motherlode" });
             var forgeChallengeData = JsonSerializer.Deserialize<List<ForgeChallenge>>(response);
-            return forgeChallengeData;
+            return forgeChallengeData ?? new List<ForgeChallenge>();
         }
 
         public static async Task<TowerChallengeResponse> GetTowerChallengeDataAsync(HttpClient client)
