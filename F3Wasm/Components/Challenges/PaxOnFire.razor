@@ -16,7 +16,7 @@
     }
 </style>
 
-<div class="mb-2" style="font-style:italic">The Forged in Fire Challenge is achieving 160 posts total (including 100 in Terracotta), 20 Q's, 10 downrange posts, 20 Q-Source posts, 5 volunteer posts, and hitting all 15 Terracotta sites at least once in @DateTime.Now.Year.</div>
+<div class="mb-2" style="font-style:italic">The Forged in Fire Challenge is achieving 160 posts total (including 100 in Terracotta), 20 Q's, 10 downrange posts, 20 Q-Source posts, 5 volunteer posts, 5 Shield Lock meetings, and hitting all 15 Terracotta sites at least once in @DateTime.Now.Year.</div>
 
 <button class="btn btn-primary mb-2" @onclick="ExportToCsv">Export To Csv</button>
 
@@ -55,6 +55,7 @@
                     <ProgressContainer Label="10 DR Posts" Value="@context.DownrangePosts" MaxValue="DownrangePostsMax" Color="Color.Link" />
                     <ProgressContainer Label="20 QS" Value="@context.QSourceCount" MaxValue="QSourceMax" Color="Color.Danger" />
                     <ProgressContainer Label="5 Volunteer" Value="@context.VolunteerCount" MaxValue="VolunteerMax" Color="Color.Dark" />
+                    <ProgressContainer Label="5 Shield Lock" Value="@context.ShieldLockMeetings" MaxValue="ShieldLockMax" Color="Color.Primary" />
                     <ProgressContainer Label="15 Sites" Value="@context.TerracottaSites" MaxValue="TerracottaSitesMax" Color="Color.Secondary" />
                 </div>
             </DisplayTemplate>
@@ -99,6 +100,7 @@
     private static int DownrangePostsMax = 10;
     private static int QSourceMax = 20;
     private static int VolunteerMax = 5;
+    private static int ShieldLockMax = 5;
     private static int TerracottaSitesMax = 15;
 
     protected override async Task OnInitializedAsync()
@@ -146,6 +148,7 @@
 
             // Get volunteer count
             var volunteerCount = challengeData?.Volunteers ?? 0;
+            var shieldLockMeetings = challengeData?.ShieldLockMeetings ?? 0;
 
             TerracottaRows.Add(new TerracottaDisplayRow
                 {
@@ -156,10 +159,11 @@
                     TerracottaSites = terracottaSites,
                     QSourceCount = qSourceCount,
                     VolunteerCount = volunteerCount,
+                    ShieldLockMeetings = shieldLockMeetings,
                     DownrangePosts = downrangePosts,
                     ChallengePercent = CalculateChallengePercent(
                         totalPosts, postCount, qCount, downrangePosts,
-                        qSourceCount, volunteerCount, terracottaSites)
+                        qSourceCount, volunteerCount, shieldLockMeetings, terracottaSites)
                 });
         }
 
@@ -176,11 +180,11 @@
     private int CalculateChallengePercent(
         int totalPosts, int terracottaPosts, int qCount,
         int downrangePosts, int qSourceCount, int volunteerCount,
-        int terracottaSites)
+        int shieldLockMeetings, int terracottaSites)
     {
         // Sum of all max values
         int totalMax = TotalPostsMax + TerracottaPostsMax + QCountMax + DownrangePostsMax +
-                      QSourceMax + VolunteerMax + TerracottaSitesMax;
+                      QSourceMax + VolunteerMax + ShieldLockMax + TerracottaSitesMax;
 
         // Sum of actual values (capped at their respective maximums)
         int totalActual = Math.Min(totalPosts, TotalPostsMax) +
@@ -189,6 +193,7 @@
                          Math.Min(downrangePosts, DownrangePostsMax) +
                          Math.Min(qSourceCount, QSourceMax) +
                          Math.Min(volunteerCount, VolunteerMax) +
+                         Math.Min(shieldLockMeetings, ShieldLockMax) +
                          Math.Min(terracottaSites, TerracottaSitesMax);
 
         // Overall percentage
@@ -205,13 +210,13 @@
         var csv = new StringBuilder();
 
         // Add header row
-        csv.AppendLine("PaxName,TotalPosts,TerracottaPosts,QCount,DownrangePosts,QSourceCount,VolunteerCount,TerracottaSites,ChallengePercent");
+        csv.AppendLine("PaxName,TotalPosts,TerracottaPosts,QCount,DownrangePosts,QSourceCount,VolunteerCount,ShieldLockMeetings,TerracottaSites,ChallengePercent");
 
         // Add data rows
         foreach (var item in TerracottaRows)
         {
             csv.AppendLine($"{item.PaxName},{item.TotalPosts},{item.TerracottaPosts},{item.QCount},{item.DownrangePosts}," +
-                          $"{item.QSourceCount},{item.VolunteerCount},{item.TerracottaSites},{item.ChallengePercent}");
+                          $"{item.QSourceCount},{item.VolunteerCount},{item.ShieldLockMeetings},{item.TerracottaSites},{item.ChallengePercent}");
         }
 
         await JSRuntime.InvokeVoidAsync("downloadFile", $"TerracottaChallenge_{DateTime.Now.ToShortDateString()}.csv", csv.ToString());
@@ -236,6 +241,7 @@
         public int DownrangePosts { get; set; }
         public int QSourceCount { get; set; }
         public int VolunteerCount { get; set; }
+        public int ShieldLockMeetings { get; set; }
         public int TerracottaSites { get; set; }
         public int ChallengePercent { get; set; }
     }
