@@ -223,6 +223,7 @@ namespace F3Wasm.Pages
 
                 if (currentView == OverallView.AllTime)
                 {
+                    row.CurrentStreak = StreakHelpers.CalculateCurrentStreak(pax.Value, workoutDayIndexes, DateTime.Today);
                     row.CalendarDaysTo100 = getCalDaysTo100Func(pax.Value);
                 }
 

@@ -50,6 +50,10 @@ else if (IsLeaderboard)
         </div>
         <div class="my-extras">
             <span><b>@((Standing?.Row.PostPercent ?? 0).ToString("0"))%</b> post rate</span>
+            @if (View == OverallView.AllTime && Standing?.Row.CurrentStreak > 1)
+            {
+                <span class="my-streak"><b>@Standing.Row.CurrentStreak</b> streak now</span>
+            }
             <span><b>@(Standing?.Row.Streak ?? 0)</b> best streak</span>
         </div>
         <div class="my-goals">

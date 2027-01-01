@@ -109,13 +109,20 @@ button.my-head {
 .my-extras {
     padding: .2rem .9rem .8rem;
     display: flex;
-    gap: 1.1rem;
+    flex-wrap: wrap;
+    gap: .15rem 1.1rem;
+    white-space: nowrap;
     color: #697386;
     font-size: .82rem;
 }
 
 .my-extras b {
     color: #495365;
+}
+
+.my-extras .my-streak,
+.my-extras .my-streak b {
+    color: #1c7a4b;
 }
 
 .my-goals {
