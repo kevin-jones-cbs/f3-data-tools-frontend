@@ -5,6 +5,7 @@
 @using F3Wasm.Data
 @using F3Core
 @using System.Globalization
+@using Microsoft.AspNetCore.Components.Sections
 @inject HttpClient Http
 @inject NavigationManager NavigationManager
 
@@ -19,6 +20,22 @@
 }
 else
 {
+    @if (!IsEmbed)
+    {
+        <SectionContent SectionName="header-action">
+            <button type="button" class="my-pax-button" aria-label="@(myName == null ? "Set who you are" : $"You are {myName}. Change")" @onclick="() => showMyPaxPicker = true">
+                @if (myName == null)
+                {
+                    <svg aria-hidden="true" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" stroke-opacity=".45" stroke-dasharray="4 4" /><circle cx="17" cy="13.5" r="4" /><path d="M9.5 25c1.2-4 4-6 7.5-6s6.3 2 7.5 6" /></svg>
+                }
+                else
+                {
+                    <span>@myName.Trim()[..1]</span>
+                }
+            </button>
+        </SectionContent>
+    }
+
     <section class="data-heading">
         <div>
             <h1>Activity</h1>
@@ -74,6 +91,33 @@ else
         }
     </section>
 
+    @if (askWhoIAm)
+    {
+        <section class="who-am-i">
+            <div>
+                <h2>Which PAX are you?</h2>
+                <p>Pick your F3 name once and your stats lead every tab.</p>
+            </div>
+            <div class="who-am-i-actions">
+                <button type="button" class="primary" @onclick="() => showMyPaxPicker = true">Find my name</button>
+                <button type="button" @onclick="@(() => SaveMyPaxAsync(string.Empty))">Not now</button>
+            </div>
+        </section>
+    }
+    else if (myName != null && !IsChallengeView && !loading)
+    {
+        <MyPaxPanel Name="@myName"
+                    View="@currentView"
+                    Period="@(currentView == OverallView.Year ? $"in {currentYear}" : currentView == OverallView.Month ? $"in {currentMonth} {currentYear}" : "")"
+                    PaxCount="@currentRows.Count"
+                    Standing="@myStanding"
+                    RecentRow="@myAllTime?.Row"
+                    RegionName="@RegionInfo.DisplayName"
+                    MissingFriends="@myMissingFriends"
+                    Status="@myStatus"
+                    OnOpen="@SelectedRowChanged" />
+    }
+
     @if (!IsChallengeView)
     {
         @if (RegionInfo.DisplayName == "Gold Rush")
@@ -122,6 +166,10 @@ else
                 @if (!IsChallengeView)
                 {
                     <div class="mobile-sort-controls">
+                        @if (IsLeaderboardView && myStanding != null)
+                        {
+                            <button type="button" class="near-me-button @(nearMe ? "active" : null)" aria-pressed="@(nearMe ? "true" : "false")" @onclick="ToggleNearMe">Near me</button>
+                        }
                         <label class="mobile-sort">
                             <span>Sort</span>
                             <select value="@mobileSort" @onchange="OnMobileSortChanged">
@@ -192,6 +240,7 @@ else
                     SortMode="DataGridSortMode.Single"
                     PageSize="50"
                     Narrow
+                    RowStyling="@((row, styling) => { if (IsMe(row)) styling.Class = "my-row"; })"
                     ShowPageSizes
                     PagerOptions="new(){ ButtonRowPosition=PagerElementPosition.Start }"
                     SelectedRowChanged="SelectedRowChanged"
@@ -257,14 +306,23 @@ else
             </div>
 
             <div class="mobile-results" aria-label="PAX results">
-                @for (var i = 0; i < Math.Min(mobileRowsVisible, mobileRows.Count); i++)
+                @{
+                    var myIndex = nearMe ? mobileRows.FindIndex(IsMe) : -1;
+                    var firstRow = myIndex < 0 ? 0 : Math.Max(0, myIndex - NearMeRows);
+                    var lastRow = Math.Min(myIndex < 0 ? mobileRowsVisible : myIndex + NearMeRows + 1, mobileRows.Count);
+                }
+                @for (var i = firstRow; i < lastRow; i++)
                 {
                     var row = mobileRows[i];
-                    <button type="button" class="mobile-result-row" @onclick="(() => SelectedRowChanged(row))">
-                        <span class="mobile-rank">@(i + 1)</span>
+                    <button type="button" class="mobile-result-row @(IsMe(row) ? "me" : null)" @onclick="(() => SelectedRowChanged(row))">
+                        <span class="mobile-rank">@GetMobileRank(row, i)</span>
                         <span class="mobile-result-content">
                             <strong>
                                 <span>@row.PaxName</span>
+                                @if (IsMe(row))
+                                {
+                                    <span class="you-tag">You</span>
+                                }
                                 @if (IsLeaderboardView)
                                 {
                                     <HeatIndicator Row="@row" RegionName="@RegionInfo.DisplayName" ShowCount />
@@ -306,7 +364,7 @@ else
                         <span class="mobile-chevron" aria-hidden="true">›</span>
                     </button>
                 }
-                @if (mobileRows.Count > mobileRowsVisible)
+                @if (myIndex < 0 && mobileRows.Count > mobileRowsVisible)
                 {
                     <button type="button" class="show-more" @onclick="ShowMoreMobileRows">Show 50 more</button>
                 }
@@ -318,6 +376,15 @@ else
             <p class="historical-footnote">* Since @firstNonHistoricalDate.Value.ToString("M/d/yy")</p>
         }
     }
+    @if (showMyPaxPicker)
+    {
+        <MyPaxPicker Rows="@allTimeRows"
+                     MyName="@myName"
+                     OnPicked="@SaveMyPaxAsync"
+                     OnForget="@(() => SaveMyPaxAsync(null))"
+                     OnClose="@(() => showMyPaxPicker = false)" />
+    }
+
     <div class="pax-modal-host">
         <Modal @bind-Visible="@showPaxModal" id="SelectedPaxModal" Closing="@OnModalClosing">
             @if (selectedPax != null && allData != null)

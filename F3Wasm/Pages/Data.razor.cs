@@ -89,6 +89,7 @@ namespace F3Wasm.Pages
             validMonths = initialViewData.ValidMonths;
             lastUpdatedDate = initialViewData.LastUpdatedDate;
             firstNonHistoricalDate = initialViewData.FirstNonHistoricalDate;
+            await LoadMyPaxAsync();
 
             loading = false;
         }
@@ -305,6 +306,7 @@ namespace F3Wasm.Pages
             currentView = OverallView.AllTime;
             ResetMobileResults();
             currentRows = SetCurrentRows(allData.Posts, null, DateTime.Now, true, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
 
             await RefreshDropdowns();
@@ -328,6 +330,7 @@ namespace F3Wasm.Pages
                 ? DateTime.Now
                 : new DateTime(year, 12, 31);
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -353,6 +356,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(currentYear, monthInt, 1);
             var lastDay = firstDay.AddMonths(1).AddDays(-1);
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -382,6 +386,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, 1, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, firstDay, lastDay, true, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -406,6 +411,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, 1, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, firstDay, lastDay, true, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -425,6 +431,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, 11, 1);
             var lastDay = new DateTime(DateTime.Now.Year, 12, 13);
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
 
             loading = false;
             await RefreshDropdowns();
@@ -445,6 +452,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
 
             loading = false;
             await RefreshDropdowns();
@@ -465,6 +473,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, null, DateTime.Now, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
 
             loading = false;
             await RefreshDropdowns();
@@ -536,6 +545,7 @@ namespace F3Wasm.Pages
         {
             customFilterValue = e.Value?.ToString() ?? string.Empty;
             mobileRowsVisible = 50;
+            nearMe = false;
 
             if (dataGrid != null)
                 await dataGrid.Reload();
@@ -632,6 +642,7 @@ namespace F3Wasm.Pages
                 _ => ("posts", true)
             };
             mobileRowsVisible = 50;
+            nearMe = false;
         }
 
         // Modals

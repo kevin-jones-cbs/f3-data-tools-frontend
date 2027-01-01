@@ -129,6 +129,101 @@
     background: #edf4ff;
 }
 
+/* Which PAX are you? */
+.my-pax-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: transparent;
+}
+
+.my-pax-button span,
+.my-pax-button svg {
+    width: 2.1rem;
+    height: 2.1rem;
+}
+
+.my-pax-button span {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #326dcc;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.my-pax-button svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.8;
+}
+
+.who-am-i {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border: 1px solid #ccd9f5;
+    border-radius: .8rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .9rem;
+    background: #edf4ff;
+}
+
+.who-am-i h2 {
+    margin: 0;
+    color: #121426;
+    font-size: 1.15rem;
+    font-weight: 750;
+    letter-spacing: -.02em;
+}
+
+.who-am-i p {
+    margin: .2rem 0 0;
+    color: #495365;
+    font-size: .92rem;
+}
+
+.who-am-i-actions {
+    display: flex;
+    gap: .5rem;
+}
+
+.who-am-i-actions button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid #ccd9f5;
+    border-radius: .65rem;
+    color: #364153;
+    background: #fff;
+    font-size: .92rem;
+    font-weight: 700;
+}
+
+.who-am-i-actions .primary {
+    border-color: #326dcc;
+    color: #fff;
+    background: #326dcc;
+}
+
+.my-pax-button:focus-visible,
+.who-am-i-actions button:focus-visible,
+.near-me-button:focus-visible {
+    outline: 3px solid rgba(52, 120, 246, .5);
+    outline-offset: 2px;
+}
+
+.desktop-results ::deep tbody tr.my-row {
+    background: #edf4ff;
+}
+
 .challenge-card {
     width: 100%;
     margin: .2rem 0 1.25rem;
@@ -554,6 +649,61 @@
         border-bottom: 1px solid #dce1e8;
     }
 
+    .view-controls + .who-am-i,
+    .view-controls + ::deep .my-panel {
+        margin-top: 1rem;
+    }
+
+    .who-am-i-actions,
+    .who-am-i-actions .primary {
+        flex: 1 1 auto;
+    }
+
+    .near-me-button {
+        height: 2.55rem;
+        padding: 0 .65rem;
+        flex: 0 0 auto;
+        border: 1px solid #d6dce5;
+        border-radius: .65rem;
+        color: #364153;
+        background: #fff;
+        font-size: .82rem;
+        font-weight: 700;
+    }
+
+    .near-me-button.active {
+        border-color: #ccd9f5;
+        color: #245fc8;
+        background: #edf4ff;
+    }
+
+    /* Near me needs the room, so the sort box keeps its label for screen readers only. */
+    .near-me-button + .mobile-sort {
+        width: 7.6rem;
+        padding-left: .3rem;
+    }
+
+    .near-me-button + .mobile-sort > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+    }
+
+    .mobile-result-row.me {
+        background: #edf4ff;
+    }
+
+    .mobile-result-content .you-tag {
+        padding: .05rem .4rem;
+        flex: 0 0 auto;
+        border-radius: .35rem;
+        color: #fff;
+        background: #326dcc;
+        font-size: .72rem;
+    }
+
     .report-tab {
         padding-top: .65rem;
         padding-bottom: .8rem;
@@ -630,6 +780,7 @@
     .mobile-sort {
         width: 11rem;
         min-width: 0;
+        flex: 0 1 auto;
         height: 2.55rem;
         margin: 0;
         padding: 0 .2rem 0 .75rem;
@@ -807,5 +958,11 @@
     .pax-details-panel {
         padding: .85rem .9rem 1rem;
         border-radius: .7rem;
+    }
+}
+
+@media (max-width: 359.98px) {
+    .near-me-button + .mobile-sort {
+        width: 5.6rem;
     }
 }
