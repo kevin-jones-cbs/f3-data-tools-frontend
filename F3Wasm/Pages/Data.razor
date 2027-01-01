@@ -181,7 +181,11 @@ else
                                     <option value="first-post">First post</option>
                                     <option value="heat">Recent heat</option>
                                     <option value="rate">Post rate</option>
-                                    <option value="streak">Streak</option>
+                                    @if (currentView == OverallView.AllTime)
+                                    {
+                                        <option value="streak-now">Streak now</option>
+                                    }
+                                    <option value="streak">Best streak</option>
                                     <option value="q-ratio">Q Ratio</option>
                                     @if (RegionInfo.HasExtraActivity)
                                     {
@@ -299,6 +303,10 @@ else
                     <DataGridColumn Field="@nameof(DisplayRow.FirstPost)" Caption="1st Post" Filterable="false" DisplayFormat="{0:M/d/yy}" />
                     <DataGridColumn Field="@nameof(DisplayRow.PostPercent)" Caption="@(RegionInfo.HasHistoricalData && currentView == OverallView.AllTime ? "Post % *" : "Post %")" Filterable="false" DisplayFormat="{0:0}%" />
                     <DataGridColumn Field="@nameof(DisplayRow.Streak)" Caption="@(RegionInfo.HasHistoricalData && currentView == OverallView.AllTime ? "Daily Streak *" : "Daily Streak")" Filterable="false" />
+                    @if (currentView == OverallView.AllTime)
+                    {
+                        <DataGridColumn Field="@nameof(DisplayRow.CurrentStreak)" Caption="Streak Now" Filterable="false" />
+                    }
                     <DataGridColumn Field="@nameof(DisplayRow.QRatio)" Caption="Q Ratio" Filterable="true" DisplayFormat="{0:0}%" />
 
                     @if (RegionInfo.HasExtraActivity)
@@ -365,6 +373,10 @@ else
                                 @if (mobileSort == "first-post")
                                 {
                                     <span class="mobile-metric">First post <b>@row.FirstPost?.ToString("M/d/yy")</b></span>
+                                }
+                                else if (mobileSort == "streak-now")
+                                {
+                                    <span class="mobile-metric">Streak now <b>@row.CurrentStreak</b> · @row.Streak best</span>
                                 }
                                 else if (mobileSort == "q-ratio")
                                 {
