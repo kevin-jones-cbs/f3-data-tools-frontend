@@ -12,6 +12,9 @@ public record MissingFriend(DisplayRow Row, int SharedPosts);
 
 public static class MyPax
 {
+    /// <summary>"FiA" for the women's regions, "F3" for the rest. Their display names say which.</summary>
+    public static string OrgName(string regionName) => regionName.Contains("FiA") ? "FiA" : "F3";
+
     /// <summary>Finds a saved name's row. Prefers an exact match, since "RoBlox" and "roblox" can be separate rows.</summary>
     public static string? FindSavedName(List<DisplayRow> rows, string saved) =>
         (rows.FirstOrDefault(r => r.PaxName == saved)

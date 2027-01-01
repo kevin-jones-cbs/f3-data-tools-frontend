@@ -96,7 +96,7 @@ else
         <section class="who-am-i">
             <div>
                 <h2>Which PAX are you?</h2>
-                <p>Pick your F3 name once and your stats lead every tab.</p>
+                <p>Pick your @MyPax.OrgName(RegionInfo.DisplayName) name once and your stats lead every tab.</p>
             </div>
             <div class="who-am-i-actions">
                 <button type="button" class="primary" @onclick="() => showMyPaxPicker = true">Find my name</button>
@@ -395,6 +395,7 @@ else
     {
         <MyPaxPicker Rows="@allTimeRows"
                      MyName="@myName"
+                     OrgName="@MyPax.OrgName(RegionInfo.DisplayName)"
                      OnPicked="@SaveMyPaxAsync"
                      OnForget="@(() => SaveMyPaxAsync(null))"
                      OnClose="@(() => showMyPaxPicker = false)" />

@@ -11,7 +11,7 @@
             <h2 id="my-pax-title">Who are you?</h2>
             <button type="button" class="picker-close" aria-label="Close" @onclick="OnClose">×</button>
         </div>
-        <input @ref="searchInput" type="search" aria-label="Your F3 name" placeholder="Type your F3 name"
+        <input @ref="searchInput" type="search" aria-label="@($"Your {OrgName} name")" placeholder="@($"Type your {OrgName} name")"
                autocomplete="off" data-1p-ignore @bind="search" @bind:event="oninput" />
         <div class="picker-results">
             @foreach (var row in MyPax.Search(Rows, search))
@@ -41,6 +41,7 @@
 @code {
     [Parameter, EditorRequired] public List<DisplayRow> Rows { get; set; } = new();
     [Parameter] public string? MyName { get; set; }
+    [Parameter] public string OrgName { get; set; } = "F3";
     [Parameter] public EventCallback<string> OnPicked { get; set; }
     [Parameter] public EventCallback OnForget { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
