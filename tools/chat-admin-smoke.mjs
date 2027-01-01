@@ -1,0 +1,67 @@
+// Read-only browser check against saved sandbox S3 logs; makes no model calls.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${process.env.CHAT_UI_URL || 'http://localhost:5173'}/admin/chats`);
+  await page.getByLabel('Admin password').fill('incorrect-test-password');
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'Incorrect admin password.' }).waitFor();
+  assert.equal(await page.locator('.chat-item').count(), 0);
+  assert(process.env.CHAT_ADMIN_PASSWORD, 'Set CHAT_ADMIN_PASSWORD for admin smoke test');
+  await page.getByLabel('Admin password').fill(process.env.CHAT_ADMIN_PASSWORD);
+  const listingResponse = page.waitForResponse(r => r.url().includes('/admin/chats?') && r.status() === 200);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  const listing = await (await listingResponse).json();
+  await page.locator('.chat-item').first().waitFor();
+  assert.equal(await page.getByLabel('Source', { exact: true }).inputValue(), 'sandbox');
+  await page.getByLabel('Chat statistics', { exact: true }).waitFor();
+  await page.getByLabel('From (UTC)', { exact: true }).waitFor();
+  await page.getByLabel('Through (UTC)', { exact: true }).waitFor();
+  await page.locator('.chat-item').first().click();
+  await page.getByRole('heading', { name: 'Saved conversation', exact: true }).waitFor();
+  await page.getByLabel('Saved conversation transcript', { exact: true }).locator('.conversation-turn').first().waitFor();
+  await page.locator('.turn-details > summary').first().click();
+  await page.getByRole('heading', { name: 'Chat details', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Conversation sent', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Model calls', exact: true }).waitFor();
+  await page.locator('.turn-details').first().locator('summary').filter({ hasText: /^Call 1/ }).click();
+  await page.getByText('Reported cost:', { exact: false }).first().waitFor();
+  const grouped = listing.items.find(item => item.turn_count > 1);
+  if (grouped) {
+    const card = page.locator(`.chat-item[data-request-id="${grouped.request_id}"]`);
+    assert.equal(await card.count(), 1);
+    assert((await card.innerText()).includes(`${grouped.turn_count} questions`));
+    await card.click();
+    const transcript = page.getByLabel('Saved conversation transcript', { exact: true });
+    await transcript.locator('.conversation-turn').nth(grouped.turn_count - 1).waitFor();
+    assert(await transcript.locator('.conversation-turn').count() >= grouped.turn_count);
+  }
+  await page.getByLabel('Search questions and answers').fill('no-such-chat-admin-smoke-9e35c3');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByText('No saved chats match.', { exact: false }).waitFor();
+  assert.equal(await page.getByLabel('Chat statistics', { exact: true }).locator('strong').first().innerText(), '0');
+  await page.getByLabel('Search questions and answers').fill('');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.locator('.chat-item').first().waitFor();
+  await page.getByLabel('Source', { exact: true }).selectOption('local');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('[aria-label="Chat statistics"]'));
+  await page.getByRole('button', { name: 'Refresh', exact: true }).waitFor();
+  await page.getByLabel('Source', { exact: true }).selectOption('sandbox');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByLabel('Chat statistics', { exact: true }).waitFor();
+  await page.locator('.chat-item').first().waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole('button', { name: 'Lock admin', exact: true }).click();
+  await page.getByLabel('Admin password').waitFor();
+  assert.equal(await page.locator('.chat-item').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS: conversation grouping, full transcript, per-question details, statistics, search, local source, lock and mobile layout.');
+} finally { await browser.close(); }

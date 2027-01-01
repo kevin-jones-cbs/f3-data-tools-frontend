@@ -1,0 +1,97 @@
+@using F3Core
+@using F3Core.Regions
+@* Pick someone from the roster, or add a new man, a visitor or a 2.0. *@
+
+@if (adding == null)
+{
+    @if (Guesses.Count > 0)
+    {
+        <div class="photo-pair">
+            @foreach (var guess in Guesses)
+            {
+                <button type="button" class="photo-btn pick" @onclick="() => PickRosterAsync(guess)">@guess</button>
+            }
+        </div>
+    }
+    @* The space stops the box from picking "Rec" on its own while someone types "Reckless". *@
+    <Autocomplete TItem="string" TValue="string" Data="@Roster" TextField="@(x => " " + x.Trim())" ValueField="@(x => x)"
+                  SelectedValue="@picked" SelectedValueChanged="@PickRosterAsync" Placeholder="Search the roster"
+                  Filter="AutocompleteFilter.Contains">
+        <NotFoundContent>No match on the roster.</NotFoundContent>
+    </Autocomplete>
+    <div class="photo-pair">
+        <button type="button" class="photo-btn" @onclick="@(() => StartAdding(false))">He is new</button>
+        <button type="button" class="photo-btn" @onclick="@(() => StartAdding(true))">He is a new 2.0</button>
+    </div>
+    @if (OnNotPax.HasDelegate)
+    {
+        <button type="button" class="photo-btn" @onclick="OnNotPax">Not a PAX</button>
+    }
+}
+else
+{
+    <label class="photo-field">
+        <span>@(addingKid ? "2.0's name" : "His F3 name")</span>
+        <input class="form-control" autocomplete="off" data-1p-ignore @bind="adding.Name" @bind:event="oninput" />
+    </label>
+    @if (addingKid)
+    {
+        <p class="photo-hint">We add (2.0) to the name. A 2.0's face is never saved.</p>
+    }
+    else
+    {
+        <label class="photo-check"><input type="checkbox" @bind="adding.IsDr" /> Visiting from another region (downrange)</label>
+        @if (adding.IsDr)
+        {
+            <select class="form-control" aria-label="Naming region" @bind="adding.NamingRegionIndex">
+                <option value="0">Select a naming region</option>
+                @foreach (var region in NamingRegions)
+                {
+                    <option value="@region.Index">@region.DisplayName</option>
+                }
+            </select>
+        }
+    }
+    <div class="photo-pair">
+        <button type="button" class="photo-btn" @onclick="() => adding = null">Back</button>
+        <button type="button" class="photo-btn primary" @onclick="PickNewAsync"
+                disabled="@(string.IsNullOrWhiteSpace(adding.Name) || (adding.IsDr && adding.NamingRegionIndex == 0))">Add</button>
+    </div>
+}
+
+@code {
+    [Parameter] public List<string> Roster { get; set; } = [];
+    [Parameter] public List<string> Guesses { get; set; } = [];
+    [Parameter] public List<RegionNamingOption> NamingRegions { get; set; } = [];
+    [Parameter] public EventCallback<Pax> OnPicked { get; set; }
+    [Parameter] public EventCallback OnNotPax { get; set; }
+
+    private string? picked;
+    private Pax? adding;
+    private bool addingKid;
+
+    private void StartAdding(bool kid)
+    {
+        addingKid = kid;
+        adding = new Pax { IsFng = true, Name = "" };
+    }
+
+    private async Task PickRosterAsync(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+        picked = null;
+        await OnPicked.InvokeAsync(new Pax { Name = name, IsOfficial = true });
+    }
+
+    private async Task PickNewAsync()
+    {
+        var pax = adding!;
+        pax.Name = pax.Name.Trim();
+        if (addingKid && !pax.Name.EndsWith("(2.0)")) pax.Name += " (2.0)";
+        adding = null;
+
+        // Typed a name we already have: use the roster entry so he isn't added twice.
+        var existing = Roster.FirstOrDefault(x => string.Equals(x.Trim(), pax.Name, StringComparison.OrdinalIgnoreCase));
+        await OnPicked.InvokeAsync(existing == null ? pax : new Pax { Name = existing, IsOfficial = true });
+    }
+}

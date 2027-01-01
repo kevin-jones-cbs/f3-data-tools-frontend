@@ -40,6 +40,12 @@ namespace F3Wasm.Data
             var input = new FunctionInput { Action = LambdaActions.AddPax, AoName = ao, QDate = qDate, Pax = pax, Region = region, IsQSource = isQSource };
             var json = JsonSerializer.Serialize(input);
             var response = await CallF3LambdaAsync(client, input);
+            // A failed post comes back as an error body, not an exception.
+            if (!response.Contains("Pax Added"))
+            {
+                Console.WriteLine($"AddPax failed: {response}");
+                throw new InvalidOperationException("The sheet did not accept the attendance.");
+            }
         }
 
         public static async Task<AllData> GetAllDataAsync(HttpClient client, string region)

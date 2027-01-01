@@ -5,231 +5,209 @@
 @using F3Wasm.Data
 @using F3Core
 @using System.Globalization
+@using Microsoft.AspNetCore.Components.Sections
 @inject HttpClient Http
 @inject NavigationManager NavigationManager
 
 <PageTitle>F3 @Region.ToUpper() Data</PageTitle>
 
-<style>
-    /* Show the search text box (because of below) */
-    .form-control:first-of-type {
-        display: block;
-        margin: 12px 0px 12px 0px;
-        width: 50%;
-    }
-
-    /* Hide the date picker box in the modal */
-    .form-control {
-        display: none;
-    }
-
-    /* Disabled Dates should have a different style */
-    .flatpickr-day.flatpickr-disabled {
-        background: #28a745;
-        color: #fff;
-    }
-
-    /* Center the date picker */
-    .flatpickr-calendar {
-        margin: auto;
-    }
-
-    .dot {
-        height: 8px;
-        width: 8px;
-        background-color: #bbb;
-        border-radius: 50%;
-        display: inline-block;
-        margin-right: 8px;
-    }
-
-    .link {
-        color: #007bff;
-        text-decoration: none;
-        background-color: transparent;
-        cursor: pointer;
-    }
-
-    #privacy-note {
-        margin-top: 12px;
-        font-size: 10px;
-        text-align: center;
-    }
-
-    #historical-note {
-        margin-top: 12px;
-        font-style: italic;
-    }
-
-    #loader {
-        display: flex;
-        justify-content: center;
-    }
-
-    .center-content {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 100%;
-    }
-
-    .aoChallengeButton {
-        height: 75px;
-    }
-
-    .aoChallengeContainer {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-    }
-
-    .hyperlink {
-        color: #4A90E2;
-    }
-
-    .loading-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(0, 0, 0, 0.5);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        z-index: 9999;
-    }
-
-    .loading-overlay-content {
-        background-color: white;
-        padding: 30px;
-        border-radius: 8px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-    }
-
-    .loading-overlay-text {
-        margin-top: 15px;
-        font-size: 16px;
-        font-weight: 500;
-        color: #333;
-    }
-</style>
-
 @if (currentRows == null)
 {
-    <p>Loading...</p>
+    <div class="page-loading" role="status">
+        <SpinKit Type="SpinKitType.Bounce" />
+        <span>Loading activity…</span>
+    </div>
 }
 else
 {
-    <Row>
-    <Column>
-        <Button Color="currentView == OverallView.AllTime ? Color.Primary : Color.Light" Clicked="ShowAllTime">All Time</Button>
-        @if (validYears != null)
+    @if (!IsEmbed)
+    {
+        <SectionContent SectionName="header-action">
+            <button type="button" class="my-pax-button" aria-label="@(myName == null ? "Set who you are" : $"You are {myName}. Change")" @onclick="() => showMyPaxPicker = true">
+                @if (myName == null)
+                {
+                    <svg aria-hidden="true" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" stroke-opacity=".45" stroke-dasharray="4 4" /><circle cx="17" cy="13.5" r="4" /><path d="M9.5 25c1.2-4 4-6 7.5-6s6.3 2 7.5 6" /></svg>
+                }
+                else
+                {
+                    <span>@myName.Trim()[..1]</span>
+                }
+            </button>
+        </SectionContent>
+    }
+
+    <section class="data-heading">
+        <div>
+            <h1>Activity</h1>
+            <p class="data-subtitle">Regional leaderboard and participation trends.</p>
+        </div>
+        @if (lastUpdatedDate != DateTime.MinValue)
         {
-            <Dropdown @ref="yearDropdown" Display="Display.InlineBlock">
-                <DropdownToggle Color="currentView == OverallView.Year || currentView == OverallView.Month ? Color.Primary : Color.Light">Year @if (currentView == OverallView.Year || currentView == OverallView.Month) @currentYear</DropdownToggle>
-                <DropdownMenu MaxMenuHeight="120px">
-                    @foreach (var year in validYears)
-                    {
-                        <DropdownItem Clicked="@(() => ShowYear(year))">@year</DropdownItem>
-                    }
-                </DropdownMenu>
-            </Dropdown>
-
-            <Dropdown @ref="monthDropdown" Display="Display.InlineBlock">
-                <DropdownToggle Color="currentView == OverallView.Month ? Color.Primary : Color.Light">Month @if (currentView == OverallView.Month) @currentMonth</DropdownToggle>
-                <DropdownMenu MaxMenuHeight="240px">
-                    @foreach (var month in validMonths)
-                    {
-                        <DropdownItem Clicked="@(() => ShowMonth(month))">@month</DropdownItem>
-                    }
-                </DropdownMenu>
-            </Dropdown>
+            <div class="updated-status">
+                <span class="status-dot"></span>
+                Updated @lastUpdatedDate.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+            </div>
         }
-    </Column>
-    </Row>
+    </section>
 
-    <Row Class="mt-1">
-        <Column>
+    <section class="view-controls" aria-label="Activity view controls">
+        <div class="report-tabs" role="tablist" aria-label="Reports">
+            <button type="button" role="tab" class="report-tab @(IsLeaderboardView ? "active" : null)" aria-selected="@IsLeaderboardView" @onclick="ShowAllTime">Leaderboard</button>
+            <button type="button" role="tab" class="report-tab @(currentView == OverallView.Kotter ? "active" : null)" aria-selected="@(currentView == OverallView.Kotter)" @onclick="ShowKotter">Kotter</button>
+            <button type="button" role="tab" class="report-tab @(currentView == OverallView.QKotter ? "active" : null)" aria-selected="@(currentView == OverallView.QKotter)" @onclick="ShowQKotter">Q Kotter</button>
             @if (RegionInfo.HasQSourcePosts)
             {
-                <Button Color="currentView == OverallView.QSource ? Color.Primary : Color.Light" Clicked="ShowQSource" style="margin-right:4px;">Q Source</Button>
+                <button type="button" role="tab" class="report-tab @(currentView == OverallView.QSource ? "active" : null)" aria-selected="@(currentView == OverallView.QSource)" @onclick="ShowQSource">Q Source</button>
             }
-
-            <Button Color="currentView == OverallView.Kotter ? Color.Primary : Color.Light" Clicked="ShowKotter">Kotter</Button>
-            <Button Color="currentView == OverallView.QKotter ? Color.Primary : Color.Light" Clicked="ShowQKotter">Q Kotter</Button>
-
             @if (RegionInfo.DisplayName != "Gold Rush")
             {
-                <Button Color="currentView == OverallView.AoList ? Color.Primary : Color.Light" Clicked="ShowAoList">@DateTime.Now.ToString("MMM", CultureInfo.InvariantCulture) AOs</Button>
+                <button type="button" role="tab" class="report-tab @(currentView == OverallView.AoList ? "active" : null)" aria-selected="@(currentView == OverallView.AoList)" @onclick="ShowAoList">@DateTime.Now.ToString("MMM", CultureInfo.InvariantCulture) AOs</button>
             }
-        </Column>
-    </Row>
+        </div>
 
-    <Row Class="mt-1">
-        <Column>
-            @if (RegionInfo.DisplayName == "Gold Rush")
-            {
-                <Button Outline="currentView != OverallView.GoldStandard" Color="Color.Warning" Clicked="ShowGoldStandard">Gold Standard</Button>
-            }
+        @if (IsLeaderboardView && validYears != null)
+        {
+            <div class="period-controls" aria-label="Time period">
+                <button type="button" class="period-button @(currentView == OverallView.AllTime ? "active" : null)" @onclick="ShowAllTime">All time</button>
+                <Dropdown @ref="yearDropdown" Display="Display.InlineBlock" Class="period-dropdown">
+                    <DropdownToggle Color="Color.Light" Class="@(currentView == OverallView.Year || currentView == OverallView.Month ? "active" : null)">@(currentView == OverallView.Year || currentView == OverallView.Month ? currentYear : "Year")</DropdownToggle>
+                    <DropdownMenu MaxMenuHeight="180px">
+                        @foreach (var year in validYears)
+                        {
+                            <DropdownItem Clicked="@(() => ShowYear(year))">@year</DropdownItem>
+                        }
+                    </DropdownMenu>
+                </Dropdown>
+                <Dropdown @ref="monthDropdown" Display="Display.InlineBlock" Class="period-dropdown">
+                    <DropdownToggle Color="Color.Light" Class="@(currentView == OverallView.Month ? "active" : null)">@(currentView == OverallView.Month ? currentMonth : "Month")</DropdownToggle>
+                    <DropdownMenu MaxMenuHeight="240px">
+                        @foreach (var month in validMonths)
+                        {
+                            <DropdownItem Clicked="@(() => ShowMonth(month))">@month</DropdownItem>
+                        }
+                    </DropdownMenu>
+                </Dropdown>
+            </div>
+        }
+    </section>
 
-            @* TerracottaChallenge *@
-            @if (RegionInfo.DisplayName == "Terracotta")
-            {
-                <Button Outline="currentView != OverallView.TerracottaChallenge" Color="Color.Warning" Clicked="ShowTerracottaChallenge">Forged in Fire 2026</Button>
-            }
+    @if (askWhoIAm)
+    {
+        <section class="who-am-i">
+            <div>
+                <h2>Which PAX are you?</h2>
+                <p>Pick your F3 name once and your stats lead every tab.</p>
+            </div>
+            <div class="who-am-i-actions">
+                <button type="button" class="primary" @onclick="() => showMyPaxPicker = true">Find my name</button>
+                <button type="button" @onclick="@(() => SaveMyPaxAsync(string.Empty))">Not now</button>
+            </div>
+        </section>
+    }
+    else if (myName != null && !IsChallengeView && !loading)
+    {
+        <MyPaxPanel Name="@myName"
+                    View="@currentView"
+                    Period="@(currentView == OverallView.Year ? $"in {currentYear}" : currentView == OverallView.Month ? $"in {currentMonth} {currentYear}" : "")"
+                    PaxCount="@currentRows.Count"
+                    Standing="@myStanding"
+                    RecentRow="@myAllTime?.Row"
+                    RegionName="@RegionInfo.DisplayName"
+                    MissingFriends="@myMissingFriends"
+                    Status="@myStatus"
+                    OnOpen="@SelectedRowChanged" />
+    }
 
-            @if (RegionInfo.DisplayName == "South Fork")
-            {
-                <Button Outline="currentView != OverallView.SouthForkChallenge" Color="Color.Warning" Clicked="ShowSouthForkChallenge">High Water Mark</Button>
-            }
-
-            @* ForgeChallenge *@
-            @if (RegionInfo.DisplayName == "Mother Lode")
-            {
-                <Button Outline="currentView != OverallView.ForgeChallenge" Color="Color.Warning" Clicked="ShowForgeChallenge">The Forge Challenge</Button>
-            }
-
-            @* TowerChallenge *@
-            @if (RegionInfo.DisplayName == "SacTown")
-            {
-                <Button Outline="currentView != OverallView.TowerChallenge" Color="Color.Warning" Clicked="ShowTowerChallenge">The Tower Challenge</Button>
-            }
-        </Column>
-    </Row>
-
-    <Row>
-        <Column>
-            @if (fullDataLoaded && currentView == OverallView.QSource)
-            {
-                <Button>*Since @allData.QSourcePosts.Min(x => x.Date).ToShortDateString()</Button>
-            }
-            else if (lastUpdatedDate != DateTime.MinValue)
-            {
-                <Button>Last Updated: @lastUpdatedDate.ToShortDateString()</Button>
-            }
-        </Column>
-    </Row>
+    @if (!IsChallengeView)
+    {
+        @if (RegionInfo.DisplayName == "Gold Rush")
+        {
+            <button type="button" class="challenge-card" @onclick="ShowGoldStandard"><span><small>Featured challenge</small><strong>Gold Standard</strong></span><span class="challenge-arrow">View →</span></button>
+        }
+        else if (RegionInfo.DisplayName == "Terracotta")
+        {
+            <button type="button" class="challenge-card" @onclick="ShowTerracottaChallenge"><span><small>Featured challenge</small><strong>Forged in Fire 2026</strong></span><span class="challenge-arrow">View →</span></button>
+        }
+        else if (RegionInfo.DisplayName == "South Fork")
+        {
+            <button type="button" class="challenge-card" @onclick="ShowSouthForkChallenge"><span><small>Featured challenge</small><strong>High Water Mark</strong></span><span class="challenge-arrow">View →</span></button>
+        }
+        else if (RegionInfo.DisplayName == "Mother Lode")
+        {
+            <button type="button" class="challenge-card" @onclick="ShowForgeChallenge"><span><small>Featured challenge</small><strong>The Forge Challenge</strong></span><span class="challenge-arrow">View →</span></button>
+        }
+        else if (RegionInfo.DisplayName == "SacTown")
+        {
+            <button type="button" class="challenge-card" @onclick="ShowTowerChallenge"><span><small>Featured challenge</small><strong>The Tower Challenge</strong></span><span class="challenge-arrow">View →</span></button>
+        }
+    }
 
     @if (loading)
     {
-        <div id="loader">
-            <SpinKit Type="SpinKitType.Bounce" />
-        </div>
+        <div id="loader"><SpinKit Type="SpinKitType.Bounce" /></div>
     }
     else
     {
-        <TextEdit Placeholder="Search PAX..." Text="@customFilterValue" TextChanged="@OnCustomFilterValueChanged"></TextEdit>
-
-        @if (currentView == OverallView.Kotter || currentView == OverallView.QKotter)
-        {
-            <Button Color="Color.Secondary" Clicked="@ExportToCsv">Export to CSV</Button>
-        }
+        var mobileRows = GetMobileRows().ToList();
+        <section class="results-toolbar" aria-label="Results tools">
+            <div class="results-heading @(IsChallengeView ? "challenge" : null)">
+                <h2>@CurrentViewTitle</h2>
+                @if (!IsChallengeView)
+                {
+                    <span class="results-count">@mobileRows.Count.ToString("N0") PAX</span>
+                }
+            </div>
+            <div class="results-actions">
+                <label class="search-box">
+                    <span class="sr-only">Search PAX</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" /></svg>
+                    <input type="search" value="@customFilterValue" @oninput="OnSearchInput" placeholder="Search PAX…" />
+                </label>
+                @if (!IsChallengeView)
+                {
+                    <div class="mobile-sort-controls">
+                        @if (IsLeaderboardView && myStanding != null)
+                        {
+                            <button type="button" class="near-me-button @(nearMe ? "active" : null)" aria-pressed="@(nearMe ? "true" : "false")" @onclick="ToggleNearMe">Near me</button>
+                        }
+                        <label class="mobile-sort">
+                            <span>Sort</span>
+                            <select value="@mobileSort" @onchange="OnMobileSortChanged">
+                                <option value="name">Name</option>
+                                <option value="posts">Posts</option>
+                                <option value="qs">Qs</option>
+                                @if (currentView == OverallView.AllTime || currentView == OverallView.Year || currentView == OverallView.Month)
+                                {
+                                    <option value="first-post">First post</option>
+                                    <option value="heat">Recent heat</option>
+                                    <option value="rate">Post rate</option>
+                                    <option value="streak">Streak</option>
+                                }
+                                @if (currentView == OverallView.Kotter || currentView == OverallView.QKotter)
+                                {
+                                    <option value="days">Days away</option>
+                                }
+                                @if (currentView == OverallView.AoList || currentView == OverallView.AoChallenge)
+                                {
+                                    <option value="aos">AOs</option>
+                                }
+                            </select>
+                        </label>
+                        <button type="button"
+                                class="sort-direction-button"
+                                title="@MobileSortDirectionButtonLabel"
+                                aria-label="@MobileSortDirectionButtonLabel"
+                                @onclick="ToggleMobileSortDirection">
+                            <span aria-hidden="true">@(mobileSortDescending ? "↓" : "↑")</span>
+                        </button>
+                    </div>
+                }
+                @if (currentView == OverallView.Kotter || currentView == OverallView.QKotter)
+                {
+                    <button type="button" class="export-button" @onclick="ExportToCsv">Export CSV</button>
+                }
+            </div>
+        </section>
 
         @if (currentView == OverallView.GoldStandard && allData != null)
         {
@@ -253,28 +231,36 @@ else
         }
         else
         {
-            <DataGrid @ref="dataGrid" 
-            TItem="DisplayRow" 
-            Data="@currentRows" 
-            ShowPager 
-            CustomFilter="@OnCustomFilter"
-            SortMode="DataGridSortMode.Single" 
-            PageSize="50" 
-            Narrow 
-            ShowPageSizes
-            PagerOptions="new(){ ButtonRowPosition=PagerElementPosition.Start }" 
-            SelectedRowChanged="SelectedRowChanged"
-            Responsive
-        >
-         <DataGridColumns>
+            <div class="desktop-results">
+                <DataGrid @ref="dataGrid"
+                    TItem="DisplayRow"
+                    Data="@currentRows"
+                    ShowPager
+                    CustomFilter="@OnCustomFilter"
+                    SortMode="DataGridSortMode.Single"
+                    PageSize="50"
+                    Narrow
+                    RowStyling="@((row, styling) => { if (IsMe(row)) styling.Class = "my-row"; })"
+                    ShowPageSizes
+                    PagerOptions="new(){ ButtonRowPosition=PagerElementPosition.Start }"
+                    SelectedRowChanged="SelectedRowChanged"
+                    Class="leaderboard-grid"
+                    Responsive>
+                <DataGridColumns>
                 <DataGridColumn Field="@nameof(DisplayRow.PaxName)" Caption="Name" SortField="@nameof(DisplayRow.PaxName)">
                      <DisplayTemplate > 
-                        @{
-                            var hyperlink = ">";
-                        }
                         <span class="hyperlink">@context.PaxName</span>
                     </DisplayTemplate> 
                 </DataGridColumn>
+
+                @if (IsLeaderboardView)
+                {
+                    <DataGridColumn Field="@nameof(DisplayRow.RecentPostCount)" Caption="30d Heat" SortField="@nameof(DisplayRow.RecentPostCount)" Filterable="false">
+                        <DisplayTemplate>
+                            <HeatIndicator Row="@context" RegionName="@RegionInfo.DisplayName" ShowCount />
+                        </DisplayTemplate>
+                    </DataGridColumn>
+                }
 
                 @if (currentView != OverallView.AoChallenge && currentView != OverallView.AoList)
                 {
@@ -315,88 +301,176 @@ else
                         <DataGridColumn Field="@nameof(DisplayRow.ExtraActivityCount)" Caption="Pre-Runs" Filterable="false" />
                     }
                 }
-            </DataGridColumns>
+                </DataGridColumns>
+                </DataGrid>
+            </div>
 
-        </DataGrid>
-        }   
+            <div class="mobile-results" aria-label="PAX results">
+                @{
+                    var myIndex = nearMe ? mobileRows.FindIndex(IsMe) : -1;
+                    var firstRow = myIndex < 0 ? 0 : Math.Max(0, myIndex - NearMeRows);
+                    var lastRow = Math.Min(myIndex < 0 ? mobileRowsVisible : myIndex + NearMeRows + 1, mobileRows.Count);
+                }
+                @for (var i = firstRow; i < lastRow; i++)
+                {
+                    var row = mobileRows[i];
+                    <button type="button" class="mobile-result-row @(IsMe(row) ? "me" : null)" @onclick="(() => SelectedRowChanged(row))">
+                        <span class="mobile-rank">@GetMobileRank(row, i)</span>
+                        <span class="mobile-result-content">
+                            <strong>
+                                <span>@row.PaxName</span>
+                                @if (IsMe(row))
+                                {
+                                    <span class="you-tag">You</span>
+                                }
+                                @if (IsLeaderboardView)
+                                {
+                                    <HeatIndicator Row="@row" RegionName="@RegionInfo.DisplayName" ShowCount />
+                                }
+                            </strong>
+                            @if (currentView == OverallView.Kotter)
+                            {
+                                <span>@row.PostCount.ToString("N0") posts · Last posted @row.LastPost?.ToString("M/d/yy")</span>
+                                <span class="mobile-metric"><b>@row.KotterDays</b> days away</span>
+                            }
+                            else if (currentView == OverallView.QKotter)
+                            {
+                                <span>@row.QCount.ToString("N0") Qs · Last Q @row.LastQ?.ToString("M/d/yy")</span>
+                                <span class="mobile-metric"><b>@row.KotterDays</b> days since Q</span>
+                            }
+                            else if (currentView == OverallView.AoList || currentView == OverallView.AoChallenge)
+                            {
+                                <span>@row.PostCount.ToString("N0") posts · @row.AoPosts AOs visited</span>
+                                <span class="mobile-metric"><b>@row.AoPercent.ToString("0")%</b> AO coverage</span>
+                            }
+                            else if (currentView == OverallView.QSource)
+                            {
+                                <span>@row.PostCount.ToString("N0") posts</span>
+                                <span class="mobile-metric"><b>@row.QCount</b> Qs</span>
+                            }
+                            else
+                            {
+                                <span><b>@row.PostCount.ToString("N0")</b> posts · <b>@row.QCount</b> Qs</span>
+                                @if (mobileSort == "first-post")
+                                {
+                                    <span class="mobile-metric">First post <b>@row.FirstPost?.ToString("M/d/yy")</b></span>
+                                }
+                                else
+                                {
+                                    <span class="mobile-metric">@row.PostPercent.ToString("0")% post rate · @row.Streak streak</span>
+                                }
+                            }
+                        </span>
+                        <span class="mobile-chevron" aria-hidden="true">›</span>
+                    </button>
+                }
+                @if (myIndex < 0 && mobileRows.Count > mobileRowsVisible)
+                {
+                    <button type="button" class="show-more" @onclick="ShowMoreMobileRows">Show 50 more</button>
+                }
+            </div>
+        }
+
         @if (RegionInfo.HasHistoricalData && firstNonHistoricalDate.HasValue)
         {
-            <p>* Since @firstNonHistoricalDate.Value.ToString("M/d/yy")</p>
+            <p class="historical-footnote">* Since @firstNonHistoricalDate.Value.ToString("M/d/yy")</p>
         }
     }
-    <Modal @bind-Visible="@showPaxModal" id="SelectedPaxModal" Closing="@OnModalClosing">
-        @if (selectedPax != null && allData != null)
-        {
-            <ModalContent Centered Size="ModalSize.Fullscreen">
-                 <ModalHeader>
-                     <ModalTitle>@selectedPax.Name</ModalTitle>
-                     <CloseButton />
-                 </ModalHeader>
-                 <ModalBody>
-                     <Row VerticalGutter="16">
-                         <Column>
-                             <PaxSummaryTable 
-                                 RegionInfo="@RegionInfo"
-                                 SelectedPaxPosts="@selectedPaxPosts"
-                                 AllPosts="@allData.Posts"
-                                 AllPossibleWorkoutDays="@allPossibleWorkoutDays"
-                                 SelectedPaxHistoricalData="@selectedPaxHistoricalData"
-                             >
-                             </PaxSummaryTable>
+    @if (showMyPaxPicker)
+    {
+        <MyPaxPicker Rows="@allTimeRows"
+                     MyName="@myName"
+                     OnPicked="@SaveMyPaxAsync"
+                     OnForget="@(() => SaveMyPaxAsync(null))"
+                     OnClose="@(() => showMyPaxPicker = false)" />
+    }
 
-                             <PaxCalendar SelectedPaxPosts="@selectedPaxPosts" SelectedPaxQSourcePosts="@selectedPaxQSourcePosts" HasQSource="RegionInfo.HasQSourcePosts" ></PaxCalendar>
-        
-                                @if (!RegionInfo.HasHistoricalData)
+    <div class="pax-modal-host">
+        <Modal @bind-Visible="@showPaxModal" id="SelectedPaxModal" Closing="@OnModalClosing">
+            @if (selectedPax != null && allData != null)
+            {
+                <ModalContent Centered Size="ModalSize.Fullscreen" Class="pax-details-modal">
+                    <ModalHeader>
+                        <div class="pax-modal-heading">
+                            <ModalTitle>@selectedPax.Name</ModalTitle>
+                            <div class="pax-modal-subtitle">
+                                @if (selectedRank.HasValue)
                                 {
-                                    <PaxMilestoneChart
-                                        SelectedPaxPosts="@selectedPaxPosts"
-                                        SelectedPaxHistoricalData="@selectedPaxHistoricalData"
-                                        AllPossibleWorkoutDays="@allPossibleWorkoutDays"
-                                    >
-                                    </PaxMilestoneChart>
+                                    <span>#@selectedRank.Value.ToString("N0") of @currentRows.Count.ToString("N0") by posts</span>
                                 }
-                          </Column>
+                                @if (selectedRow != null && selectedRow.RecentPostCount > 0)
+                                {
+                                    <span class="pax-modal-heat">
+                                        <HeatIndicator Row="@selectedRow" RegionName="@RegionInfo.DisplayName" />
+                                        @selectedRow.RecentPostCount @(selectedRow.RecentPostCount == 1 ? "post" : "posts") in the last @DataHelper.RecentActivityDays days
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                        <CloseButton />
+                    </ModalHeader>
+                    <ModalBody>
+                        <div class="pax-details">
+                            <PaxSummaryTable
+                                RegionInfo="@RegionInfo"
+                                SelectedPaxPosts="@selectedPaxPosts"
+                                AllPosts="@allData.Posts"
+                                AllPossibleWorkoutDays="@allPossibleWorkoutDays"
+                                SelectedPaxHistoricalData="@selectedPaxHistoricalData"
+                            />
 
-                          <Column>
-                              <PaxLocations 
-                                  RegionInfo="@RegionInfo" 
-                                  SelectedPaxPosts="@selectedPaxPosts"
-                                  AoList="@allData.Aos"
-                                  HasHistoricalData="selectedPaxHistoricalData != null"
-                              >
-                              </PaxLocations>
-                         </Column>
-                     </Row>
+                            <div class="pax-details-grid">
+                                <section class="pax-details-panel pax-details-calendar">
+                                    <h2 class="pax-details-panel-title">Activity calendar</h2>
+                                    <PaxCalendar
+                                        SelectedPaxPosts="@selectedPaxPosts"
+                                        SelectedPaxQSourcePosts="@selectedPaxQSourcePosts"
+                                        HasQSource="RegionInfo.HasQSourcePosts"
+                                    />
+                                </section>
 
-                     <PaxPostedWith
-                         AllPosts="@allData.Posts"
-                         RegionInfo="@RegionInfo"
-                         SelectedPaxPosts="@selectedPaxPosts"
-                         SelectedPaxHistoricalData="@selectedPaxHistoricalData"
-                     >
-                     </PaxPostedWith>
+                                <section class="pax-details-panel pax-details-locations">
+                                    <h2 class="pax-details-panel-title">Posts by location</h2>
+                                    <PaxLocations
+                                        RegionInfo="@RegionInfo"
+                                        SelectedPaxPosts="@selectedPaxPosts"
+                                        AoList="@allData.Aos"
+                                        HasHistoricalData="selectedPaxHistoricalData != null"
+                                    />
+                                </section>
+                            </div>
 
-                     @if (selectedPaxHistoricalData != null)
-                     {
-                         <Row>
-                             <Column id="historical-note">
-                                 * Since @firstNonHistoricalDate.Value.ToString("M/d/yy")
-                             </Column>
-                         </Row>
-                     }
+                            @if (!RegionInfo.HasHistoricalData)
+                            {
+                                <PaxMilestoneChart
+                                    SelectedPaxPosts="@selectedPaxPosts"
+                                    SelectedPaxHistoricalData="@selectedPaxHistoricalData"
+                                    AllPossibleWorkoutDays="@allPossibleWorkoutDays"
+                                />
+                            }
 
-                     <Row>
-                         <Column id="privacy-note">
-                             If you see any errors, or would like to hide your data, contact Peacock or a Band admin.
-                         </Column>
-                     </Row>
-                 </ModalBody>
-                 <ModalFooter>
-                     <Button Color="Color.Secondary" Clicked="@HideModal">Close</Button>
-                 </ModalFooter>
-             </ModalContent>
-         }
-     </Modal>
+                            <section class="pax-details-panel">
+                                <PaxPostedWith
+                                    AllPosts="@allData.Posts"
+                                    RegionInfo="@RegionInfo"
+                                    SelectedPaxPosts="@selectedPaxPosts"
+                                    SelectedPaxHistoricalData="@selectedPaxHistoricalData"
+                                />
+                            </section>
+
+                            <div class="pax-details-footnotes">
+                                @if (selectedPaxHistoricalData != null && firstNonHistoricalDate.HasValue)
+                                {
+                                    <p>* Since @firstNonHistoricalDate.Value.ToString("M/d/yy")</p>
+                                }
+                                <p>If you see any errors, or would like to hide your data, contact Peacock or a Band admin.</p>
+                            </div>
+                        </div>
+                    </ModalBody>
+                </ModalContent>
+            }
+        </Modal>
+    </div>
 
      @if (allData != null)
      {

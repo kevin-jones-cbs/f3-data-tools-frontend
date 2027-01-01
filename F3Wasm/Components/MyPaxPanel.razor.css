@@ -1,0 +1,211 @@
+.my-panel {
+    margin: 0 0 1rem;
+    border: 1px solid #dfe4eb;
+    border-radius: .8rem;
+    color: #202534;
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(20, 27, 45, .04);
+}
+
+.my-head {
+    width: 100%;
+    padding: .9rem;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    text-align: left;
+}
+
+button.my-head {
+    border: 0;
+    color: inherit;
+    background: transparent;
+}
+
+.my-initial {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: #326dcc;
+    font-size: 1.2rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.my-title {
+    min-width: 0;
+    flex: 1;
+}
+
+.my-title strong,
+.my-title small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.my-title strong {
+    color: #121426;
+    font-size: 1.15rem;
+    font-weight: 750;
+    letter-spacing: -.02em;
+    line-height: 1.25;
+}
+
+.my-panel small {
+    color: #596376;
+    font-size: .85rem;
+}
+
+.my-chevron {
+    color: #8a93a1;
+    font-size: 1.45rem;
+}
+
+.my-stats {
+    position: relative;
+    padding: .85rem .9rem .3rem;
+    display: grid;
+    grid-template-columns: 1fr .8fr 1.3fr;
+    gap: .5rem;
+    border-top: 1px solid #e6eaf0;
+}
+
+.my-stats b {
+    display: block;
+    color: #171a2b;
+    font-size: clamp(1.7rem, 8.8vw, 2.15rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.045em;
+    line-height: 1.05;
+}
+
+.my-stats span {
+    color: #596376;
+    font-size: .88rem;
+    font-weight: 600;
+}
+
+.my-heat {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+}
+
+/* The same dots as the list, larger. */
+.my-heat ::deep .heat-ember {
+    width: .62rem;
+    height: .62rem;
+}
+
+.my-heat ::deep .heat-explanation {
+    top: 100%;
+}
+
+.my-extras {
+    padding: .2rem .9rem .8rem;
+    display: flex;
+    gap: 1.1rem;
+    color: #697386;
+    font-size: .82rem;
+}
+
+.my-extras b {
+    color: #495365;
+}
+
+.my-goals {
+    padding: .75rem .9rem .9rem;
+    display: grid;
+    gap: .65rem;
+    border-top: 1px solid #e6eaf0;
+    border-radius: 0 0 .8rem .8rem;
+    color: #364153;
+    background: #f8faff;
+    font-size: .94rem;
+}
+
+.my-goals b {
+    color: #245fc8;
+}
+
+.my-milestone > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    font-size: .88rem;
+}
+
+.my-track {
+    height: .5rem;
+    margin-top: .4rem;
+    overflow: hidden;
+    border-radius: .25rem;
+    background: #dbe7fb;
+}
+
+.my-track span {
+    height: 100%;
+    display: block;
+    border-radius: .25rem;
+    background: #3478f6;
+}
+
+.my-missing {
+    padding: .9rem .9rem .25rem;
+}
+
+.my-missing h2 {
+    margin: 0;
+    color: #121426;
+    font-size: 1.1rem;
+    font-weight: 750;
+    letter-spacing: -.02em;
+}
+
+.my-missing p {
+    margin: .2rem 0 .6rem;
+    color: #596376;
+    font-size: .88rem;
+}
+
+.my-missing-row {
+    width: 100%;
+    min-height: 3.5rem;
+    padding: .5rem 0;
+    border: 0;
+    border-top: 1px solid #e6eaf0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    color: inherit;
+    background: transparent;
+    text-align: left;
+}
+
+.my-missing-row strong {
+    display: block;
+    color: #326dcc;
+}
+
+.my-missing-row > b {
+    flex: 0 0 auto;
+    font-size: .92rem;
+}
+
+button:focus-visible {
+    outline: 3px solid rgba(52, 120, 246, .28);
+    outline-offset: -3px;
+}
+
+@media (min-width: 768px) {
+    .my-goals {
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        gap: 2rem;
+    }
+}

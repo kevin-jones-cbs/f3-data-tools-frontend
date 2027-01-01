@@ -31,6 +31,8 @@ namespace F3Wasm.Pages
         public bool showPaxModal { get; set; }
         public bool showAoChallengeModal { get; set; }
         public Pax selectedPax { get; set; }
+        public DisplayRow selectedRow { get; set; }
+        public int? selectedRank { get; set; }
         public List<Post> selectedPaxPosts { get; set; }
         public List<Post> selectedPaxQSourcePosts { get; set; }
         public HistoricalData selectedPaxHistoricalData { get; set; }
@@ -44,6 +46,9 @@ namespace F3Wasm.Pages
 
         public List<WorkoutDay> allPossibleWorkoutDays { get; set; }
         private string customFilterValue;
+        private string mobileSort = "posts";
+        private bool mobileSortDescending = true;
+        private int mobileRowsVisible = 50;
 
         public bool loading { get; set; }
         public bool loadingFullData { get; set; }
@@ -75,6 +80,7 @@ namespace F3Wasm.Pages
             // Fast initial load - get cached InitialView with metadata
             loading = true;
             currentView = OverallView.AllTime;
+            ResetMobileResults();
             var initialViewData = await LambdaHelper.GetInitialViewAsync(Http, Region);
 
             // Extract data from InitialViewData
@@ -83,6 +89,7 @@ namespace F3Wasm.Pages
             validMonths = initialViewData.ValidMonths;
             lastUpdatedDate = initialViewData.LastUpdatedDate;
             firstNonHistoricalDate = initialViewData.FirstNonHistoricalDate;
+            await LoadMyPaxAsync();
 
             loading = false;
         }
@@ -222,6 +229,8 @@ namespace F3Wasm.Pages
                 rows.Add(row);
             }
 
+            DataHelper.ApplyRecentActivity(rows, allData.Posts, DateTime.Today);
+
             if (currentView == OverallView.Kotter || currentView == OverallView.QKotter)
             {
                 rows = rows.OrderBy(r => r.KotterDays).ToList();
@@ -295,7 +304,9 @@ namespace F3Wasm.Pages
             await Task.Delay(1);
             loading = true;
             currentView = OverallView.AllTime;
+            ResetMobileResults();
             currentRows = SetCurrentRows(allData.Posts, null, DateTime.Now, true, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
 
             await RefreshDropdowns();
@@ -309,6 +320,7 @@ namespace F3Wasm.Pages
             await Task.Delay(1);
             loading = true;
             currentView = OverallView.Year;
+            ResetMobileResults();
             currentYear = year;
             var posts = allData.Posts.Where(p => p.Date.Year == year).ToList();
 
@@ -318,6 +330,7 @@ namespace F3Wasm.Pages
                 ? DateTime.Now
                 : new DateTime(year, 12, 31);
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -329,6 +342,7 @@ namespace F3Wasm.Pages
 
             loading = true;
             currentView = OverallView.Month;
+            ResetMobileResults();
             currentMonth = month;
             if (currentYear == 0)
             {
@@ -342,6 +356,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(currentYear, monthInt, 1);
             var lastDay = firstDay.AddMonths(1).AddDays(-1);
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -354,6 +369,7 @@ namespace F3Wasm.Pages
             loading = true;
             await Task.Delay(1);
             currentView = OverallView.Kotter;
+            ResetMobileResults();
             var paxLastPostDates = allData.Posts.GroupBy(p => p.Pax).Select(g => new { Name = g.Key, MaxDate = g.Max(x => x.Date), Region = allData.Pax.FirstOrDefault(p => p.Name == g.Key)?.NamingRegion }).ToList();
 
             // Only show pax who haven't posted in the last 14 days, less than a year ago, where this is their home region.
@@ -370,6 +386,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, 1, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, firstDay, lastDay, true, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -382,6 +399,7 @@ namespace F3Wasm.Pages
             loading = true;
             await Task.Delay(1);
             currentView = OverallView.QKotter;
+            ResetMobileResults();
             var paxLastQPostDates = allData.Posts.Where(p => p.IsQ).GroupBy(p => p.Pax).Select(g => new { Name = g.Key, MaxDate = g.Max(x => x.Date), Region = allData.Pax.FirstOrDefault(p => p.Name == g.Key)?.NamingRegion }).ToList();
 
             // Only show pax who haven't posted in the last 30 days, less than a year ago, where this is their home region.
@@ -393,6 +411,7 @@ namespace F3Wasm.Pages
             var firstDay = new DateTime(DateTime.Now.Year, 1, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, firstDay, lastDay, true, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
             loading = false;
             await RefreshDropdowns();
         }
@@ -405,12 +424,14 @@ namespace F3Wasm.Pages
             loading = true;
             await Task.Delay(1);
             currentView = OverallView.AoChallenge;
+            ResetMobileResults();
 
             var posts = allData.Posts.Where(p => (p.Date.Month == 11 || (p.Date.Month == 12 && p.Date.Day <= 14) ) && p.Date.Year == DateTime.Now.Year).ToList();
 
             var firstDay = new DateTime(DateTime.Now.Year, 11, 1);
             var lastDay = new DateTime(DateTime.Now.Year, 12, 13);
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
 
             loading = false;
             await RefreshDropdowns();
@@ -424,12 +445,14 @@ namespace F3Wasm.Pages
             loading = true;
             await Task.Delay(1);
             currentView = OverallView.AoList;
+            ResetMobileResults();
 
             var posts = allData.Posts.Where(p => p.Date.Month == DateTime.Now.Month && p.Date.Year == DateTime.Now.Year).ToList();
 
             var firstDay = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, firstDay, lastDay, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
 
             loading = false;
             await RefreshDropdowns();
@@ -443,12 +466,14 @@ namespace F3Wasm.Pages
             loading = true;
             await Task.Delay(1);
             currentView = OverallView.QSource;
+            ResetMobileResults();
 
             var posts = allData.QSourcePosts;
 
             var firstDay = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
             var lastDay = DateTime.Now;
             currentRows = SetCurrentRows(posts, null, DateTime.Now, false, allPossibleWorkoutDays, RegionInfo, allData, currentView, GetCalDaysTo100);
+            RefreshMyStats();
 
             loading = false;
             await RefreshDropdowns();
@@ -459,6 +484,7 @@ namespace F3Wasm.Pages
             // This view requires full data - ensure it's loaded
             await EnsureFullDataLoadedAsync();
             currentView = OverallView.GoldStandard;
+            ResetMobileResults();
         }
 
         private async Task ShowTerracottaChallenge()
@@ -466,6 +492,7 @@ namespace F3Wasm.Pages
             // This view requires full data - ensure it's loaded
             await EnsureFullDataLoadedAsync();
             currentView = OverallView.TerracottaChallenge;
+            ResetMobileResults();
         }
 
         private async Task ShowSouthForkChallenge()
@@ -473,6 +500,7 @@ namespace F3Wasm.Pages
             // This view requires full data - ensure it's loaded
             await EnsureFullDataLoadedAsync();
             currentView = OverallView.SouthForkChallenge;
+            ResetMobileResults();
         }
 
         private async Task ShowForgeChallenge()
@@ -480,6 +508,7 @@ namespace F3Wasm.Pages
             // This view requires full data - ensure it's loaded
             await EnsureFullDataLoadedAsync();
             currentView = OverallView.ForgeChallenge;
+            ResetMobileResults();
         }
 
         private async Task ShowTowerChallenge()
@@ -487,6 +516,7 @@ namespace F3Wasm.Pages
             // This view requires full data - ensure it's loaded
             await EnsureFullDataLoadedAsync();
             currentView = OverallView.TowerChallenge;
+            ResetMobileResults();
         }
 
         private async Task RefreshDropdowns()
@@ -507,7 +537,18 @@ namespace F3Wasm.Pages
         private Task OnCustomFilterValueChanged(string e)
         {
             customFilterValue = e;
-            return dataGrid.Reload();
+            mobileRowsVisible = 50;
+            return dataGrid?.Reload() ?? Task.CompletedTask;
+        }
+
+        private async Task OnSearchInput(ChangeEventArgs e)
+        {
+            customFilterValue = e.Value?.ToString() ?? string.Empty;
+            mobileRowsVisible = 50;
+            nearMe = false;
+
+            if (dataGrid != null)
+                await dataGrid.Reload();
         }
 
         private bool OnCustomFilter(DisplayRow model)
@@ -516,6 +557,92 @@ namespace F3Wasm.Pages
                 return true;
 
             return model.PaxName?.Contains(customFilterValue, StringComparison.OrdinalIgnoreCase) == true;
+        }
+
+        private bool IsLeaderboardView => currentView == OverallView.AllTime
+            || currentView == OverallView.Year
+            || currentView == OverallView.Month;
+
+        private bool IsChallengeView => currentView == OverallView.GoldStandard
+            || currentView == OverallView.TerracottaChallenge
+            || currentView == OverallView.SouthForkChallenge
+            || currentView == OverallView.ForgeChallenge
+            || currentView == OverallView.TowerChallenge;
+
+        private string CurrentViewTitle => currentView switch
+        {
+            OverallView.Year => $"{currentYear} leaderboard",
+            OverallView.Month => $"{currentMonth} {currentYear} leaderboard",
+            OverallView.Kotter => "Kotter report",
+            OverallView.QKotter => "Q Kotter report",
+            OverallView.QSource => "Q Source activity",
+            OverallView.AoList => $"{DateTime.Now:MMM} AO activity",
+            OverallView.GoldStandard => "Gold Standard",
+            OverallView.TerracottaChallenge => "Forged in Fire 2026",
+            OverallView.SouthForkChallenge => "High Water Mark",
+            OverallView.ForgeChallenge => "The Forge Challenge",
+            OverallView.TowerChallenge => "The Tower Challenge",
+            _ => "Leaderboard"
+        };
+
+        private IEnumerable<DisplayRow> GetMobileRows()
+        {
+            IEnumerable<DisplayRow> rows = currentRows?.Where(OnCustomFilter) ?? Enumerable.Empty<DisplayRow>();
+
+            IEnumerable<DisplayRow> ApplySort<TKey>(Func<DisplayRow, TKey> selector) => mobileSortDescending
+                ? rows.OrderByDescending(selector)
+                : rows.OrderBy(selector);
+
+            return mobileSort switch
+            {
+                "name" => ApplySort(row => row.PaxName),
+                "posts" => ApplySort(row => row.PostCount),
+                "qs" => ApplySort(row => row.QCount),
+                "first-post" => ApplySort(row => row.FirstPost ?? DateTime.MinValue),
+                "rate" => ApplySort(row => row.PostPercent),
+                "streak" => ApplySort(row => row.Streak),
+                "heat" => ApplySort(row => row.RecentPostCount),
+                "days" => ApplySort(row => row.KotterDays),
+                "aos" => ApplySort(row => row.AoPosts),
+                _ => ApplySort(row => row.PostCount)
+            };
+        }
+
+        private void OnMobileSortChanged(ChangeEventArgs e)
+        {
+            mobileSort = e.Value?.ToString() ?? "posts";
+            mobileSortDescending = mobileSort != "name";
+            mobileRowsVisible = 50;
+        }
+
+        private void ToggleMobileSortDirection()
+        {
+            mobileSortDescending = !mobileSortDescending;
+            mobileRowsVisible = 50;
+        }
+
+        private string MobileSortDirectionButtonLabel => mobileSort switch
+        {
+            "name" => mobileSortDescending ? "Currently Z to A; change to A to Z" : "Currently A to Z; change to Z to A",
+            "first-post" => mobileSortDescending ? "Currently newest first; change to oldest first" : "Currently oldest first; change to newest first",
+            _ => mobileSortDescending ? "Currently highest first; change to lowest first" : "Currently lowest first; change to highest first"
+        };
+
+        private void ShowMoreMobileRows()
+        {
+            mobileRowsVisible += 50;
+        }
+
+        private void ResetMobileResults()
+        {
+            (mobileSort, mobileSortDescending) = currentView switch
+            {
+                OverallView.Kotter or OverallView.QKotter => ("days", false),
+                OverallView.AoList or OverallView.AoChallenge => ("aos", true),
+                _ => ("posts", true)
+            };
+            mobileRowsVisible = 50;
+            nearMe = false;
         }
 
         // Modals
@@ -536,6 +663,8 @@ namespace F3Wasm.Pages
         private Task OnModalClosing(ModalClosingEventArgs e)
         {
             selectedPax = null;
+            selectedRow = null;
+            selectedRank = null;
 
             return Task.CompletedTask;
         }
@@ -555,6 +684,10 @@ namespace F3Wasm.Pages
             selectedPaxQSourcePosts = allData.QSourcePosts?.Where(p => p.Pax == row.PaxName).OrderByDescending(x => x.Date).ToList();
             selectedPaxHistoricalData = allData.HistoricalData?.FirstOrDefault(p => p.PaxName == row.PaxName);
             selectedPax = allData.Pax.FirstOrDefault(p => p.Name.Equals(row.PaxName, StringComparison.InvariantCultureIgnoreCase ));
+            selectedRow = row;
+            selectedRank = IsLeaderboardView && currentRows != null
+                ? currentRows.Count(r => r.PostCount > row.PostCount) + 1
+                : null;
 
             if (currentView == OverallView.AoChallenge || currentView == OverallView.AoList)
             {

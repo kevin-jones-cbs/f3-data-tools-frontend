@@ -1,0 +1,59 @@
+@using F3Core
+@using F3Wasm.Models
+@* Lets a visitor say which PAX they are. No account: the page saves the choice in this browser. *@
+
+<div class="picker-backdrop" @onclick="OnClose">
+    <section class="picker-sheet" role="dialog" aria-modal="true" aria-labelledby="my-pax-title"
+             @onclick:stopPropagation="true" @onkeydown="CloseOnEscape">
+        @* The two empty stops keep Tab inside the sheet. *@
+        <span tabindex="0" @onfocus="FocusSearch"></span>
+        <div class="picker-heading">
+            <h2 id="my-pax-title">Who are you?</h2>
+            <button type="button" class="picker-close" aria-label="Close" @onclick="OnClose">×</button>
+        </div>
+        <input @ref="searchInput" type="search" aria-label="Your F3 name" placeholder="Type your F3 name"
+               autocomplete="off" data-1p-ignore @bind="search" @bind:event="oninput" />
+        <div class="picker-results">
+            @foreach (var row in MyPax.Search(Rows, search))
+            {
+                <button type="button" class="picker-row" @onclick="() => OnPicked.InvokeAsync(row.PaxName)">
+                    <span><strong>@row.PaxName</strong><small>@MyPax.Count(row.PostCount, "post")@(row.FirstPost.HasValue ? $", first post {row.FirstPost:M/d/yy}" : "")</small></span>
+                    @if (row.PaxName == MyName)
+                    {
+                        <b>You</b>
+                    }
+                </button>
+            }
+            @if (MyPax.Search(Rows, search, 1).Count == 0)
+            {
+                <p>No PAX by that name here.</p>
+            }
+        </div>
+        @if (MyName != null)
+        {
+            <button type="button" class="picker-forget" @onclick="OnForget">Forget me on this device</button>
+        }
+        <p>Saved on this device only. No account, no password.</p>
+        <span tabindex="0" @onfocus="FocusSearch"></span>
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<DisplayRow> Rows { get; set; } = new();
+    [Parameter] public string? MyName { get; set; }
+    [Parameter] public EventCallback<string> OnPicked { get; set; }
+    [Parameter] public EventCallback OnForget { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference searchInput;
+    private string search = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await FocusSearch();
+    }
+
+    private async Task FocusSearch() => await searchInput.FocusAsync();
+
+    private Task CloseOnEscape(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

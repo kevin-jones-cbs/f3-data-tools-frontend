@@ -1,0 +1,106 @@
+@using F3Core
+@using F3Wasm.Models
+@* The signed-in-by-name PAX's own stats, shown above the list on every tab. *@
+
+@if (View == OverallView.Kotter)
+{
+    <section class="my-panel my-missing" aria-label="Your missing PAX">
+        <h2>Missing from your mornings</h2>
+        @if (MissingFriends.Count == 0)
+        {
+            <p>Nobody you've posted with is on the Kotter list, @Name.</p>
+        }
+        else
+        {
+            <p>Kotters you've posted with the most, @Name.</p>
+            @foreach (var friend in MissingFriends)
+            {
+                <button type="button" class="my-missing-row" @onclick="() => OnOpen.InvokeAsync(friend.Row)">
+                    <span><strong>@friend.Row.PaxName</strong><small>@MyPax.Count(friend.SharedPosts, "post") together</small></span>
+                    <b>@MyPax.Count(friend.Row.KotterDays, "day") away</b>
+                </button>
+            }
+        }
+    </section>
+}
+else if (IsLeaderboard)
+{
+    <section class="my-panel" aria-label="Your stats">
+        <button type="button" class="my-head" disabled="@(Standing == null)" @onclick="() => OnOpen.InvokeAsync(Standing!.Row)">
+            <span class="my-initial" aria-hidden="true">@Name.Trim()[..1]</span>
+            <span class="my-title"><strong>@Name</strong><small>@RankLine</small></span>
+            @if (Standing != null)
+            {
+                <span class="my-chevron" aria-hidden="true">›</span>
+            }
+        </button>
+        <div class="my-stats">
+            <div><b>@((Standing?.Row.PostCount ?? 0).ToString("N0"))</b><span>Posts</span></div>
+            <div><b>@(Standing?.Row.QCount ?? 0)</b><span>Qs</span></div>
+            <div>
+                <div class="my-heat">
+                    <b>@(RecentRow?.RecentPostCount ?? 0)</b>
+                    @if (RecentRow != null)
+                    {
+                        <HeatIndicator Row="@RecentRow" RegionName="@RegionName" />
+                    }
+                </div>
+                <span>Last @DataHelper.RecentActivityDays days</span>
+            </div>
+        </div>
+        <div class="my-extras">
+            <span><b>@((Standing?.Row.PostPercent ?? 0).ToString("0"))%</b> post rate</span>
+            <span><b>@(Standing?.Row.Streak ?? 0)</b> best streak</span>
+        </div>
+        <div class="my-goals">
+            @if (Standing == null)
+            {
+                <div>One post puts you on <b>the board</b></div>
+            }
+            else if (Standing.Next == null)
+            {
+                <div>Nobody is ahead of you</div>
+            }
+            else
+            {
+                <div>@MyPax.Count(Standing.PostsToPass, "post") to pass <b>@Standing.Next.PaxName for #@Standing.NextRank.ToString("N0")</b></div>
+            }
+            @if (View == OverallView.AllTime && Standing != null)
+            {
+                var done = Standing.Row.PostCount % 100;
+                <div class="my-milestone">
+                    <div><span>Next milestone: <strong>@((Standing.Row.PostCount - done + 100).ToString("N0"))</strong></span><span>@(100 - done) to go</span></div>
+                    <div class="my-track"><span style="width:@done%"></span></div>
+                </div>
+            }
+        </div>
+    </section>
+}
+else
+{
+    <section class="my-panel my-head" aria-label="Your status">
+        <span class="my-initial" aria-hidden="true">@Name.Trim()[..1]</span>
+        <span class="my-title"><strong>@Status.Title</strong><small>@Status.Detail</small></span>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public OverallView View { get; set; }
+    /// <summary>"in 2026" or "in Dec 2026"; empty for all time.</summary>
+    [Parameter] public string Period { get; set; } = "";
+    [Parameter] public int PaxCount { get; set; }
+    [Parameter] public MyStanding? Standing { get; set; }
+    /// <summary>All-time row, for the last-30-days heat. That count is the same whatever period is shown.</summary>
+    [Parameter] public DisplayRow? RecentRow { get; set; }
+    [Parameter] public string RegionName { get; set; } = "";
+    [Parameter] public List<MissingFriend> MissingFriends { get; set; } = new();
+    [Parameter] public (string Title, string Detail) Status { get; set; }
+    [Parameter] public EventCallback<DisplayRow> OnOpen { get; set; }
+
+    private bool IsLeaderboard => View is OverallView.AllTime or OverallView.Year or OverallView.Month;
+
+    private string RankLine => Standing == null
+        ? $"No posts {Period}".Trim() + " yet"
+        : $"#{Standing.Rank:N0} of {PaxCount:N0} {Period}".Trim();
+}
