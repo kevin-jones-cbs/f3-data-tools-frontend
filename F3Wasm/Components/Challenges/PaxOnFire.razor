@@ -108,7 +108,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var thisYear = 2026;
+        var thisYear = DateTime.Now.Year;
         var posts = AllData.Posts.Where(x => x.Date.Year == thisYear).ToList();
         var qSourcePosts = AllData.QSourcePosts.Where(x => x.Date.Year == thisYear).ToList();
         var allValidAos = AllData.Aos;

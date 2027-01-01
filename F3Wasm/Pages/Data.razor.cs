@@ -578,7 +578,7 @@ namespace F3Wasm.Pages
             OverallView.QSource => "Q Source activity",
             OverallView.AoList => $"{DateTime.Now:MMM} AO activity",
             OverallView.GoldStandard => "Gold Standard",
-            OverallView.TerracottaChallenge => "Forged in Fire 2026",
+            OverallView.TerracottaChallenge => $"Forged in Fire {DateTime.Now.Year}",
             OverallView.SouthForkChallenge => "High Water Mark",
             OverallView.ForgeChallenge => "The Forge Challenge",
             OverallView.TowerChallenge => "The Tower Challenge",
