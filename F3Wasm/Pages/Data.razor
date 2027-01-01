@@ -182,6 +182,11 @@ else
                                     <option value="heat">Recent heat</option>
                                     <option value="rate">Post rate</option>
                                     <option value="streak">Streak</option>
+                                    <option value="q-ratio">Q Ratio</option>
+                                    @if (RegionInfo.HasExtraActivity)
+                                    {
+                                        <option value="pre-runs">Pre-Runs</option>
+                                    }
                                 }
                                 @if (currentView == OverallView.Kotter || currentView == OverallView.QKotter)
                                 {
@@ -350,10 +355,20 @@ else
                             }
                             else
                             {
-                                <span><b>@row.PostCount.ToString("N0")</b> posts · <b>@row.QCount</b> Qs</span>
+                                <span>
+                                    <b>@row.PostCount.ToString("N0")</b> posts · <b>@row.QCount</b> Qs
+                                    @if (RegionInfo.HasExtraActivity)
+                                    {
+                                        <text>· <b>@row.ExtraActivityCount</b> Pre-Runs</text>
+                                    }
+                                </span>
                                 @if (mobileSort == "first-post")
                                 {
                                     <span class="mobile-metric">First post <b>@row.FirstPost?.ToString("M/d/yy")</b></span>
+                                }
+                                else if (mobileSort == "q-ratio")
+                                {
+                                    <span class="mobile-metric">Q Ratio <b>@row.QRatio.ToString("0")%</b></span>
                                 }
                                 else
                                 {

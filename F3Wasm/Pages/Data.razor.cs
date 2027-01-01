@@ -601,6 +601,8 @@ namespace F3Wasm.Pages
                 "first-post" => ApplySort(row => row.FirstPost ?? DateTime.MinValue),
                 "rate" => ApplySort(row => row.PostPercent),
                 "streak" => ApplySort(row => row.Streak),
+                "q-ratio" => ApplySort(row => row.QRatio),
+                "pre-runs" => ApplySort(row => row.ExtraActivityCount),
                 "heat" => ApplySort(row => row.RecentPostCount),
                 "days" => ApplySort(row => row.KotterDays),
                 "aos" => ApplySort(row => row.AoPosts),
