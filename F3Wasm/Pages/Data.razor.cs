@@ -512,14 +512,6 @@ namespace F3Wasm.Pages
             ResetMobileResults();
         }
 
-        private async Task ShowTowerChallenge()
-        {
-            // This view requires full data - ensure it's loaded
-            await EnsureFullDataLoadedAsync();
-            currentView = OverallView.TowerChallenge;
-            ResetMobileResults();
-        }
-
         private async Task RefreshDropdowns()
         {
             await Task.Delay(1);
@@ -567,8 +559,7 @@ namespace F3Wasm.Pages
         private bool IsChallengeView => currentView == OverallView.GoldStandard
             || currentView == OverallView.TerracottaChallenge
             || currentView == OverallView.SouthForkChallenge
-            || currentView == OverallView.ForgeChallenge
-            || currentView == OverallView.TowerChallenge;
+            || currentView == OverallView.ForgeChallenge;
 
         private string CurrentViewTitle => currentView switch
         {
@@ -582,7 +573,6 @@ namespace F3Wasm.Pages
             OverallView.TerracottaChallenge => $"Forged in Fire {DateTime.Now.Year}",
             OverallView.SouthForkChallenge => "High Water Mark",
             OverallView.ForgeChallenge => "The Forge Challenge",
-            OverallView.TowerChallenge => "The Tower Challenge",
             _ => "Leaderboard"
         };
 

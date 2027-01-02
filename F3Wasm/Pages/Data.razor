@@ -136,10 +136,6 @@ else
         {
             <button type="button" class="challenge-card" @onclick="ShowForgeChallenge"><span><small>Featured challenge</small><strong>The Forge Challenge</strong></span><span class="challenge-arrow">View →</span></button>
         }
-        else if (RegionInfo.DisplayName == "SacTown")
-        {
-            <button type="button" class="challenge-card" @onclick="ShowTowerChallenge"><span><small>Featured challenge</small><strong>The Tower Challenge</strong></span><span class="challenge-arrow">View →</span></button>
-        }
     }
 
     @if (loading)
@@ -233,10 +229,6 @@ else
         else if (currentView == OverallView.ForgeChallenge && allData != null)
         {
             <Forge AllData="allData" FilterValue="@customFilterValue" RegionInfo="@RegionInfo"></Forge>
-        }
-        else if (currentView == OverallView.TowerChallenge && allData != null)
-        {
-            <Tower AllData="allData" FilterValue="@customFilterValue" RegionInfo="@RegionInfo"></Tower>
         }
         else
         {

@@ -19,8 +19,7 @@
                         @foreach (var location in Aos.OrderBy(x => x.DayOfWeek).ToList())
                         {
                             var hasQd = HasQdAtLocation(location);
-                            @if ((RegionInfo.DisplayName == "Mother Lode" && CurrentView == OverallView.ForgeChallenge) ||
-                                 (RegionInfo.DisplayName == "SacTown" && CurrentView == OverallView.TowerChallenge))
+                            @if (RegionInfo.DisplayName == "Mother Lode" && CurrentView == OverallView.ForgeChallenge)
                             {
                                 var postCount = GetPostCountForLocation(location);
                                 <Button class="aoChallengeButton"
@@ -154,12 +153,11 @@
         {
             hasPosted = SelectedPaxPosts.Where(x => x.Date.Year == now.Year && x.Site == location.Name).Any();
         }
-        else if (CurrentView == OverallView.ForgeChallenge || CurrentView == OverallView.TowerChallenge)
+        else if (CurrentView == OverallView.ForgeChallenge)
         {
-            // Forge requires 4 posts per site; Tower requires 3.
+            // Forge requires 4 posts per site.
             var postCount = GetPostCountForLocation(location);
-            var requiredPosts = CurrentView == OverallView.TowerChallenge ? 3 : 4;
-            if (postCount >= requiredPosts)
+            if (postCount >= 4)
             {
                 return $"background-color: {hex}; color: white;";
             }

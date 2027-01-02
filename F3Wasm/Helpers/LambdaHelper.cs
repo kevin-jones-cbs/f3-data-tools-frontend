@@ -203,13 +203,6 @@ namespace F3Wasm.Data
             return forgeChallengeData ?? new List<ForgeChallenge>();
         }
 
-        public static async Task<TowerChallengeResponse> GetTowerChallengeDataAsync(HttpClient client)
-        {
-            var response = await CallF3LambdaAsync(client, new FunctionInput { Action = LambdaActions.GetTowerChallenge, Region = "sactown" });
-            var towerChallengeData = JsonSerializer.Deserialize<TowerChallengeResponse>(response);
-            return towerChallengeData ?? new TowerChallengeResponse();
-        }
-
         public static AllData DecompressAll(string compressedString)
         {
             var decompressed = Decompress(compressedString);
